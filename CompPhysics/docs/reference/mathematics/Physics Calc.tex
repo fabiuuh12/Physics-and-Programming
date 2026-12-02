@@ -3139,7 +3139,8 @@ For dense matter, the key output needed by a stellar model is an equation of sta
 
 \learningcheck{Two nuclei have different binding energies. Explain what additional information you need to decide whether a proposed reaction releases energy.}
 
-\chapter{Relativistic quantum theory and particle physics}
+\chapter{Particle physics and relativistic quantum fields}
+\chapterlevel{Advanced}{Uses special relativity, quantum mechanics, scattering, and Lie groups. The first half builds operational particle-physics tools; the second half develops the Standard Model and its experimental tests.}
 The quantum chapters allowed a fixed number of particles, while relativity allows energy to become new particles. Quantum field theory is the next synthesis: fields are fundamental, particles are excitations, and symmetries organize the interactions.
 Quantum mechanics and special relativity meet most naturally in quantum field theory, where particle number can change and fields supply the underlying degrees of freedom. A full development requires a substantial course of its own. Here we build the entry points carefully: relativistic dispersion, field equations, quantized modes, and the role of interactions and symmetries. Treat the more advanced results as a map for further study, with their assumptions visible.
 
@@ -3165,6 +3166,49 @@ The equation can also be obtained from the displayed Lagrangian density: $\parti
 In a sufficiently energetic collision, some incoming kinetic energy can become the rest energy of new particles while total energy and momentum remain conserved. A theory that insists on exactly the original particles in every possible final state cannot describe that outcome. Quantum field theory assigns states to fields and allows their excitations to be created or removed. The collision must still satisfy conservation laws; ``particle creation'' is not energy appearing from nowhere.
 \end{example}
 
+\section{Relativistic kinematics as an experimental tool}
+Particle physics begins with quantities that every inertial observer can agree on. Four-momentum packages energy and momentum as $p^\mu=(E,\vect p)$ in natural units. With the mostly-plus convention used here, $p_\mu p^\mu=-m^2$; equivalently, $E^2=\vect p^{\,2}+m^2$. For a collection of particles, conservation means equality of total four-momentum before and after an interaction, not separate conservation of rest mass.
+
+The invariant mass of a system is
+\begin{equation}
+M_{\rm inv}^2=E_{\rm tot}^2-|\vect p_{\rm tot}|^2.
+\end{equation}
+It can reveal an unstable parent even when that parent decays before reaching a detector. If all visible decay products are reconstructed correctly, their combined invariant mass clusters near the parent's mass. Detector resolution and intrinsic decay width broaden the peak; missing particles and incorrect combinations distort it.
+
+For two incoming particles, the Mandelstam invariant $s=-(p_1+p_2)^2$ is the squared center-of-momentum energy with this metric convention. For $1+2\to3+4$, define $t=-(p_1-p_3)^2$ and $u=-(p_1-p_4)^2$. Then
+\begin{equation}
+s+t+u=\sum_{i=1}^4m_i^2.
+\end{equation}
+Writing amplitudes in terms of $s,t,u$ exposes Lorentz invariance and often simplifies their angular dependence.
+
+If a beam particle of mass $m_a$ and energy $E_a$ hits a stationary target of mass $m_b$,
+\begin{equation}
+s=m_a^2+m_b^2+2m_bE_a.
+\end{equation}
+Only the square root of the beam energy feeds the center-of-momentum energy once $E_a$ is large. Equal opposing ultrarelativistic beams instead have nearly zero total three-momentum, so almost all their energy is available for producing new states.
+
+\begin{example}[Collider versus fixed target]
+Two opposing proton beams each have energy $E\gg m_p$. Neglecting proton masses, $\sqrt{s}\simeq2E$. A proton of energy $E_{\rm lab}$ striking a stationary proton has $\sqrt{s}\simeq\sqrt{2m_pE_{\rm lab}}$. This does not mean every proton--proton collision at a hadron collider gives all of $2E$ to one hard reaction: the colliding constituents carry only fractions of the proton momenta.
+\end{example}
+
+For a two-body decay $A\to1+2$ in the rest frame of $A$, conservation fixes the daughter momentum magnitude:
+\begin{equation}
+|\vect p_1|=|\vect p_2|
+=\frac{\sqrt{[M^2-(m_1+m_2)^2][M^2-(m_1-m_2)^2]}}{2M}.
+\end{equation}
+Three or more daughters share energy continuously. Their pairwise invariant masses populate a phase-space region that can reveal intermediate resonances.
+
+\section{Units, scales, and natural-unit reasoning}
+Natural units set $\hbar=c=1$, making mass, energy, momentum, inverse length, and inverse time expressions of one dimension. The conversion $\hbar c\simeq0.197\,\mathrm{GeV\,fm}$ shows that momentum transfer $Q$ probes a characteristic distance of order $\hbar c/Q$: larger momentum transfer resolves shorter structure.
+
+Cross sections have dimensions of inverse energy squared, with $1\,\mathrm{GeV}^{-2}\simeq0.389\,\mathrm{mb}$. Experiments report integrated luminosity $\mathcal L_{\rm int}$ in inverse cross-section units. For cross section $\sigma$, acceptance $A$, and selection efficiency $\epsilon$, the expected selected signal count is
+\begin{equation}
+N_{\rm sig}=\sigma\mathcal L_{\rm int}A\epsilon.
+\end{equation}
+Branching fractions, trigger efficiencies, pileup, backgrounds, and systematic uncertainties enter a complete analysis.
+
+Dimensionless ratios identify regimes. $m/E$ measures relativistic corrections, $Q/\Lambda$ measures whether internal structure or new operators are resolved, and a coupling such as $\alpha=e^2/(4\pi)$ organizes perturbation theory. A small coupling does not guarantee every correction is small: large logarithms, many accessible states, or a resonance denominator can compensate for powers of the coupling.
+
 \section{Spinors, antiparticles, and quantization}
 A relativistic equation first order in time and space requires coefficients that cannot all be ordinary numbers. Matrices can cancel the unwanted cross terms when the operator is squared. The Dirac algebra is precisely the condition that makes this construction recover the relativistic energy relation while introducing spinor components. The metric convention fixes signs in $\Box$ and the gamma-matrix algebra; changing signature requires changing those definitions consistently.
 
@@ -3182,6 +3226,30 @@ Multiply the Dirac operator by its opposite-mass partner:
 \end{equation}
 Only the symmetric matrix combination survives because the derivatives commute. With the explicitly chosen anticommutator, each component satisfies the scalar mass-shell equation. Quantization then promotes the field's mode amplitudes to operators; the oscillator algebra familiar from quantum mechanics becomes the starting point for particle creation and annihilation. The interpretation of antiparticles requires that field framework, rather than treating negative-energy solutions as ordinary classical trajectories.
 
+Lorentz transformations are represented differently on scalar, spinor, and vector fields. Spin is therefore not an extra label pasted onto a relativistic particle; it records how its field transforms. Massive particles have $2s+1$ spin states. A massless particle is classified by helicity, the spin component along its momentum. Gauge redundancy removes unphysical polarizations of a massless vector field, leaving the two photon helicities.
+
+A complex scalar field has a conserved $U(1)$ current. A Dirac field carries particle and antiparticle excitations, while a Majorana field would describe a neutral fermion identified with its own antiparticle. Whether neutrinos are Dirac or Majorana particles is an experimental question; oscillations alone do not answer it.
+
+\section{Symmetry, currents, and gauge interactions}
+Continuous global symmetries produce conserved currents through Noether's theorem. If an action is invariant under $\psi\to\ee^{\ii q\alpha}\psi$ for constant $\alpha$, a conserved charge follows. Promoting $\alpha$ to a spacetime-dependent function spoils invariance because derivatives act on it. Introduce a gauge field and covariant derivative
+\begin{equation}
+D_\mu=\partial_\mu+\ii qA_\mu,
+\end{equation}
+with a compensating transformation of $A_\mu$, and local invariance is restored. The interaction is forced by the demand that phase comparisons at neighboring points be meaningful.
+
+For a non-Abelian group with generators $T^a$,
+\begin{equation}
+D_\mu=\partial_\mu+\ii gA_\mu^aT^a,
+\qquad
+F_{\mu\nu}^a=\partial_\mu A_\nu^a-\partial_\nu A_\mu^a
+-gf^{abc}A_\mu^bA_\nu^c,
+\end{equation}
+up to convention-dependent signs. The final term has no Abelian analogue: non-Abelian gauge fields carry charge and interact with one another.
+
+Gauge symmetry is a redundancy of description, not an ordinary transformation between physically distinct states. Observable predictions must be gauge independent. Gauge fixing is needed to define propagators in perturbation theory, but a gauge-dependent intermediate expression is not measurable.
+
+Parity $P$ reverses spatial coordinates, charge conjugation $C$ exchanges particles and antiparticles, and time reversal $T$ reverses temporal motion with an antiunitary action in quantum theory. Weak interactions violate $P$ and $C$, and some processes violate $CP$. Under the usual assumptions of local Lorentz-invariant quantum field theory, $CPT$ is a symmetry; particles and antiparticles then have equal masses and lifetimes.
+
 \section{Interactions, diagrams, and effective theories}
 Begin with a free theory you can solve and add interaction terms allowed by the symmetries. Perturbation theory organizes their repeated action in powers of coupling. Diagrams are a way to label those algebraic contributions and their integrals, so their meaning should be traced back to amplitudes rather than imagined particle paths. A Feynman diagram organizes an amplitude, not a literal classical trajectory.
 
@@ -3196,6 +3264,39 @@ If two alternatives contribute amplitudes $\mathcal M_1$ and $\mathcal M_2$, the
 +2\operatorname{Re}(\mathcal M_1\mathcal M_2^*).
 \end{equation}
 The interference term means separate diagrams are generally not independent events with separately addable probabilities. In an effective theory, omitted contributions can often be ordered as powers of $E/\Lambda$. Identifying that ratio and the relevant symmetries tells you what accuracy to expect and when new degrees of freedom may need to be included.
+
+At a vertex, the Lagrangian supplies a coupling and spinor or tensor structure. External lines represent prepared or observed asymptotic particles; internal lines are propagator factors integrated over unconstrained momenta. Momentum is conserved at each vertex. A loop introduces an unconstrained momentum integral and normally another coupling power, with possible ultraviolet sensitivity.
+
+Write an $S$-matrix element schematically as
+\begin{equation}
+\langle f|S|i\rangle=\langle f|i\rangle
++\ii(2\pi)^4\delta^{(4)}(p_f-p_i)\mathcal M_{fi}.
+\end{equation}
+The invariant amplitude $\mathcal M$ is not yet a probability. Sum amplitudes over indistinguishable alternatives, square, sum over unobserved final spins and colors, average over unprepared initial ones, integrate over Lorentz-invariant phase space, and divide by incident flux.
+
+For two-body scattering, a common center-of-momentum expression is
+\begin{equation}
+\frac{\dd\sigma}{\dd\Omega}
+=\frac{1}{64\pi^2s}\frac{|\vect p_f|}{|\vect p_i|}\overline{|\mathcal M|^2}.
+\end{equation}
+The bar denotes the required spin and color average or sum. Identical final particles require symmetry factors. Conventions move factors between state normalization and $\mathcal M$, so formulas must be used consistently.
+
+Unitarity, $S^\dagger S=I$, connects different processes. The optical theorem relates the forward elastic amplitude to the total cross section and unitarity limits how rapidly amplitudes may grow with energy. If a perturbative result violates such a bound, the approximation or incomplete theory has left its regime; probability conservation has not failed.
+
+\section{Quantum electrodynamics}
+Quantum electrodynamics couples a Dirac field to an Abelian gauge field:
+\begin{equation}
+\mathcal L_{\rm QED}=-\frac14F_{\mu\nu}F^{\mu\nu}
++\bar\psi(\ii\gamma^\mu D_\mu-m)\psi,
+\qquad D_\mu=\partial_\mu+\ii eQA_\mu.
+\end{equation}
+Expanding the covariant derivative gives the photon--fermion interaction. The electric charge $Q$ is measured in units of $e$; an electron has $Q=-1$.
+
+At lowest order, electron--muon scattering proceeds through photon exchange, electron--positron annihilation can produce a charged fermion pair, and Compton scattering exchanges an electron between photon vertices. Crossing symmetry relates amplitudes in which an external particle moves between initial and final states and becomes its antiparticle, with momenta analytically continued.
+
+Vacuum polarization makes the effective electromagnetic coupling scale dependent; in QED it grows slowly at shorter distances. The electron anomalous magnetic moment $a_e=(g-2)/2$ tests loop corrections at extraordinary precision. Meaningful comparison requires QED, electroweak, hadronic, and experimental uncertainties to be treated consistently.
+
+Infrared divergences arise when massless photons become arbitrarily soft or collinear with a charged particle. An idealized rate for exactly no extra photon need not be finite. Real detectors have finite resolution, and sufficiently inclusive rates combine unresolved real emission with virtual corrections into a finite physical prediction.
 
 \section{The Standard Model's structure}
 Read the particle table as a classification of fields and their transformation properties. The gauge groups indicate different internal symmetries and constrain which interactions can occur. Mass, electric charge, color, and flavor are distinct labels; belonging to one generation does not mean the particles have similar masses or identical forces.
@@ -3218,6 +3319,35 @@ The minimal original Standard Model has massless neutrinos. Observed flavor osci
 
 A helpful learning order is to start with the familiar electromagnetic coupling, then ask which additional charges and fields are needed for weak and strong processes. The table supplies the matter content; the gauge structure supplies interactions; the Higgs sector and its couplings supply part of the mass mechanism. The classification alone does not calculate all particle masses. Many parameters must be measured, and composite masses also require interaction energy, just as binding changed the mass of a nucleus.
 
+The fermions are chiral under $SU(2)_L\times U(1)_Y$: left-handed quarks and leptons occur in weak-isospin doublets, while their right-handed charged partners are singlets. Electric charge obeys
+\begin{equation}
+Q=T_3+\frac{Y}{2}.
+\end{equation}
+The assignments are tightly constrained. Quantum gauge anomalies, which would spoil gauge symmetry after quantization, cancel when the quark and lepton content of each generation is combined.
+
+The renormalizable Standard Model Lagrangian consists of gauge-field kinetic terms, fermion kinetic terms and gauge couplings, the Higgs kinetic term and potential, and Yukawa interactions. This compact statement encodes many processes but leaves measured inputs: gauge couplings, Higgs-potential parameters, Yukawa matrices, and the strong $CP$ angle. Renormalizability means ultraviolet divergences can be absorbed into a finite set of parameters; it does not mean the theory must be fundamental at every scale.
+
+\section{Electroweak symmetry breaking and the Higgs field}
+The Higgs field is a complex $SU(2)$ doublet with potential
+\begin{equation}
+V(H)=-\mu^2H^\dagger H+\lambda(H^\dagger H)^2,
+\end{equation}
+where $\mu^2,\lambda>0$. The minimum has nonzero field magnitude. Choosing a vacuum direction leaves electromagnetic $U(1)$ unbroken. Three field degrees of freedom become the longitudinal polarizations of $W^+$, $W^-$, and $Z$; one physical scalar excitation remains, the Higgs boson.
+
+If the vacuum expectation value is $v$, then at tree level
+\begin{equation}
+m_W=\frac{gv}{2},\qquad
+m_Z=\frac{v}{2}\sqrt{g^2+g'^2},\qquad
+m_\gamma=0.
+\end{equation}
+The weak mixing angle satisfies $\tan\theta_W=g'/g$, and the photon and $Z$ are orthogonal mixtures of the neutral electroweak gauge fields.
+
+Gauge-invariant Yukawa interactions produce charged-fermion masses after symmetry breaking. For one fermion, $m_f=y_fv/\sqrt2$. The theory does not predict the Yukawa couplings $y_f$; their hierarchy is part of the flavor puzzle. Higgs couplings to massive Standard Model particles scale with mass at tree level, so production and decay measurements test the mechanism rather than merely the existence of a scalar resonance.
+
+\begin{example}[Why the Higgs is not the source of all visible mass]
+The Higgs mechanism supplies quark masses through Yukawa couplings, but the proton mass is far larger than the sum of its light valence-quark masses. Most of it comes from QCD field energy and dynamics in the confined bound state. The Higgs field is essential to the spectrum without being a universal reservoir from which every composite mass is simply drawn.
+\end{example}
+
 \section{Strong and weak interactions}
 The strength and character of an interaction can depend on the scale at which it is probed. Strong interactions organize quarks into hadrons, while weak interactions connect different flavors. Neutrino oscillations give a particularly transparent example of flavor change arising from coherent phase evolution rather than a sequence of classical conversions.
 
@@ -3238,16 +3368,149 @@ P_{\alpha\to\beta}=\sin^2(2\theta)\sin^2(\Delta\varphi/2).
 \end{equation}
 This recovers the stated formula. Both mixing and a nonzero relative phase are necessary; equal masses would eliminate this oscillation phase difference.
 
-\section{Symmetries, conservation, and open questions}
+\section{Quantum chromodynamics, hadrons, and jets}
+Quarks occur in three colors and transform in the fundamental representation of $SU(3)_C$; eight gluon fields correspond to its generators. The QCD Lagrangian is schematically
+\begin{equation}
+\mathcal L_{\rm QCD}=-\frac14G^a_{\mu\nu}G^{a\mu\nu}
++\sum_f\bar q_f(\ii\gamma^\mu D_\mu-m_f)q_f.
+\end{equation}
+Gluon self-interactions distinguish QCD from QED and drive the opposite high-energy behavior of its coupling.
+
+At large momentum transfer, the running strong coupling becomes small enough for perturbation theory. At hadronic distances it becomes strong, and quarks and gluons hadronize into color-singlet states. Confinement is supported by experiment and nonperturbative calculations, but it is not derived by naively extrapolating a few perturbative diagrams.
+
+Deep-inelastic scattering resolves pointlike partons. Parton distribution functions $f_i(x,Q^2)$ give densities, in a specified factorization scheme, for a constituent of type $i$ carrying momentum fraction $x$ at scale $Q$. A hadronic cross section factorizes schematically as
+\begin{equation}
+\sigma_{AB\to X}=\sum_{ij}\int_0^1\dd x_1\dd x_2\,
+f_{i/A}(x_1,\mu_F)f_{j/B}(x_2,\mu_F)
+\hat\sigma_{ij\to X}(x_1,x_2;\mu_F,\mu_R).
+\end{equation}
+The factorization scale $\mu_F$ separates long- and short-distance descriptions; $\mu_R$ defines the running coupling. At finite order, varying these scales diagnoses omitted terms but is not a statistical error bar.
+
+An energetic colored parton radiates and fragments into a collimated spray of hadrons called a jet. A jet algorithm specifies how detector objects are clustered, and a useful theoretical definition is insensitive to arbitrarily soft emission and collinear splitting. Jets are reconstructed proxies for partons, not photographs of isolated quarks.
+
+The quark model organizes mesons primarily as $q\bar q$ and baryons as $qqq$, but physical states also contain gluons and sea pairs. QCD permits more general color singlets, so identifying an exotic hadron requires evidence beyond a resonance with an unfamiliar mass.
+
+\section{Weak interactions, flavor, and CP violation}
+Charged-current weak interactions couple to left-chiral fermions and right-chiral antifermions. Far below $m_W$, heavy-$W$ exchange reduces to a four-fermion interaction with Fermi constant $G_F$. This effective theory's growth with energy signals the scale at which the resolved $W$ description is required.
+
+Weak-interaction quark states are not mass eigenstates. The CKM matrix $V$ relates them. With three generations it contains three mixing angles and one irreducible complex phase, permitting $CP$ violation. Unitarity implies relations such as
+\begin{equation}
+V_{ud}V_{ub}^*+V_{cd}V_{cb}^*+V_{td}V_{tb}^*=0,
+\end{equation}
+represented by a triangle in the complex plane. Redundant measurements of its sides and angles test the three-generation description.
+
+Flavor-changing neutral currents are absent at tree level and loop-suppressed by the Glashow--Iliopoulos--Maiani mechanism. Rare decays therefore probe heavy virtual effects. Sensitivity to a high scale does not identify a new particle by itself; Standard Model loops, hadronic matrix elements, and backgrounds must be controlled.
+
+The CKM phase produces matter--antimatter asymmetries in some decays, but Standard Model $CP$ violation appears insufficient to explain the cosmic baryon asymmetry. This motivates new physics without proving a particular extension.
+
+\section{Neutrino masses and oscillations}
+Flavor states are prepared and detected by charged-current interactions, while mass states propagate with definite phases. The PMNS matrix relates them:
+\begin{equation}
+|\nu_\alpha\rangle=\sum_iU_{\alpha i}^*|\nu_i\rangle.
+\end{equation}
+The full three-flavor probability contains several mass-squared differences, mixing angles, and a possible leptonic $CP$ phase. Oscillations measure mass-squared differences, not the absolute mass scale.
+
+Matter changes oscillations because electron neutrinos undergo coherent forward charged-current scattering on electrons while other active flavors do not. The MSW effect can enhance conversion. It is coherent refraction, not repeated absorption and re-emission.
+
+The minimal Standard Model has no right-handed neutrino and no renormalizable neutrino mass term. Extensions include Dirac masses with new right-handed fields and Majorana masses generated directly or through a higher-dimensional operator. Neutrinoless double-beta decay would violate lepton number and, with other mechanisms excluded, establish a Majorana component; its rate would not determine the entire mass model.
+
+Absolute masses are constrained by beta-decay kinematics and cosmology under different assumptions. Agreement across oscillation, kinematic, decay, and cosmological probes would be powerful because their systematics and model dependencies differ.
+
+\section{Decays, resonances, and lifetimes}
+An unstable state has decay width $\Gamma$ and mean proper lifetime
+\begin{equation}
+\tau=\frac{\hbar}{\Gamma}.
+\end{equation}
+Partial widths add, $\Gamma=\sum_i\Gamma_i$, and the branching fraction is $\mathcal B_i=\Gamma_i/\Gamma$. A small branching fraction may reflect a small coupling, limited phase space, a selection rule, or competition from larger channels.
+
+Near an isolated resonance, an amplitude may contain
+\begin{equation}
+\frac{1}{s-M^2+\ii M\Gamma}.
+\end{equation}
+Its squared magnitude gives a Breit--Wigner shape under suitable approximations. Interference with backgrounds, energy-dependent widths, detector response, and nearby thresholds can alter a measured peak. The narrow-width approximation separates production and decay approximately when $\Gamma/M\ll1$ and interference is controlled.
+
+Relativistic time dilation changes the mean laboratory flight distance:
+\begin{equation}
+\ell=\beta\gamma c\tau.
+\end{equation}
+Different lifetime scales produce prompt decays, displaced vertices, tracks that terminate inside a detector, or particles that escape and contribute to missing momentum.
+
+Selection rules constrain decays through angular momentum, gauge charges, and exact or approximate symmetries. Phase space matters even when the matrix element is nearly constant. Near threshold, small available momentum strongly suppresses a rate, especially when higher orbital angular momentum is required.
+
+\begin{example}[From width to detector signature]
+A particle with $\Gamma=10^{-12}\,\mathrm{GeV}$ has $\tau\simeq6.6\times10^{-13}\,\mathrm s$. If $\beta\gamma=10$, its mean flight distance is roughly $2\,\mathrm{mm}$. Individual decays fluctuate exponentially around this mean, but an ensemble can produce a resolvable displaced-vertex distribution.
+\end{example}
+
+\section{From amplitudes to collider observables}
+A collider prediction passes through several layers:
+\begin{equation}
+\text{hard process}\longrightarrow\text{parton shower}
+\longrightarrow\text{hadronization}\longrightarrow\text{detector response}
+\longrightarrow\text{reconstructed objects}.
+\end{equation}
+Fixed-order perturbation theory describes hard emissions; showers resum important soft and collinear radiation; phenomenological models describe hadronization; detector simulation maps stable particles to signals. Each layer carries assumptions and uncertainties.
+
+At a lepton collider, initial four-momentum is well known apart from radiation and beam effects. At a hadron collider, partonic longitudinal momentum is unknown event by event. Transverse momentum is central because initial transverse momentum is approximately zero. Missing transverse momentum is the negative vector sum of reconstructed transverse momenta; it signals imbalance, not automatically dark matter.
+
+For a parent decaying to one visible and one invisible approximately massless particle, the transverse mass
+\begin{equation}
+m_T^2=2p_T^{\rm vis}p_T^{\rm miss}(1-\cos\Delta\phi)
+\end{equation}
+has an ideal endpoint at the parent mass. Endpoints, invariant-mass peaks, angular correlations, and event rates carry complementary information about masses, spins, and couplings.
+
+An analysis defines signal and control regions before interpreting a count. Backgrounds may come from simulation, auxiliary data, or both. A discrepancy must account for statistical fluctuations, nuisance parameters, searches across many hypotheses, and the difference between local and global significance. Excluding a point at a stated confidence level is not the probability that the model is false.
+
+\section{How particle detectors identify events}
+Collider detectors are layered because particles interact with matter differently. A magnetic tracker measures charged-particle curvature, approximately
+\begin{equation}
+p_T\,[\mathrm{GeV}]\simeq0.3\,|q/e|B\,[\mathrm T]R\,[\mathrm m],
+\end{equation}
+for track radius $R$ transverse to a uniform field. Curvature sign gives charge; multiple scattering and finite hit resolution limit precision.
+
+Electromagnetic calorimeters absorb electrons and photons in showers dominated by bremsstrahlung and pair production. Hadronic calorimeters sample showers initiated by strongly interacting particles. Muons penetrate farther and are identified in outer chambers. Neutrinos ordinarily escape and are inferred through missing momentum.
+
+Particle identification combines specific ionization, time of flight, Cherenkov radiation, shower shape, penetration, and decay topology. No detector directly labels a signal ``electron'' or ``bottom quark.'' Algorithms combine calibrated measurements into hypotheses whose efficiencies and misidentification rates must be measured.
+
+Heavy-flavor hadrons travel measurably before decaying. Tracks inconsistent with the primary collision point and reconstructed secondary vertices enable flavor tagging. Photons leave calorimeter energy without a charged track, while electrons usually match both. Hadronic tau decays form narrow, low-multiplicity jets with missing neutrinos.
+
+Triggers reduce a collision rate too large to record in full. Their thresholds and efficiencies are part of the physics selection. Calibration samples based on known resonances determine energy scales, resolutions, and identification efficiencies from data.
+
+\section{Effective field theory and renormalization-group flow}
+An effective field theory (EFT) includes every local operator consistent with its low-energy symmetries:
+\begin{equation}
+\mathcal L_{\rm EFT}=\mathcal L_{d\leq4}
++\sum_i\frac{C_i^{(5)}}{\Lambda}\mathcal O_i^{(5)}
++\sum_i\frac{C_i^{(6)}}{\Lambda^2}\mathcal O_i^{(6)}+\cdots.
+\end{equation}
+Higher-dimensional operators are power-suppressed when characteristic energies lie well below $\Lambda$. Wilson coefficients $C_i$ encode short-distance physics and evolve with renormalization scale.
+
+EFT separates which effects low-energy symmetries allow from what coefficients a particular ultraviolet theory predicts. The Standard Model is itself the leading part of an EFT. Its dimension-five neutrino-mass operator is especially important because, up to flavor structure, it is the unique dimension-five operator constructed from Standard Model fields.
+
+Matching equates predictions of a high-energy theory and its EFT at one scale. Renormalization-group evolution carries coefficients to another, resumming logarithms of separated scales. Observables are independent of the arbitrary renormalization scale at all orders; residual finite-order dependence is only an imperfect estimate of missing terms.
+
+Do not extrapolate an EFT beyond its cutoff merely because a fitted coefficient is small. Near $\Lambda$, neglected operators can become equally important and new degrees of freedom may be produced directly. Unitarity, analyticity, and positivity can further constrain which coefficients admit a conventional high-energy completion.
+
+\section{Beyond the Standard Model and open questions}
+The Standard Model is remarkably successful but incomplete. It does not specify the particle nature of dark matter, generate observed neutrino masses in its minimal form, explain the baryon asymmetry, solve the strong-$CP$ puzzle, or include quantum gravity. It also does not explain the patterns of fermion masses and mixings.
+
+Candidate extensions include additional Higgs fields, axions, supersymmetry, sterile neutrinos, dark sectors, leptoquarks, compositeness, and extra-dimensional models. These are hypotheses, not established additions. A useful model states its new degrees of freedom and symmetries, recovers existing observations, and predicts correlated signals that distinguish it from alternatives.
+
+Dark matter shows why complementary evidence matters. Gravitational observations establish unseen gravitating matter, but many microscopic candidates can play that role. Direct detection seeks target scattering, indirect detection seeks annihilation or decay products, colliders seek missing-momentum production, and astrophysics tests structure and self-interaction. Translating a null result between them requires a model of couplings and cosmological history.
+
+Naturalness asks why widely separated scales remain stable against quantum corrections without delicate cancellations. It has guided model building but is not a conservation law. Experimental exclusions can make a simple natural model less compelling without invalidating quantum field theory.
+
+Progress can come through energy, intensity, and precision frontiers. Direct production is only one route. Rare processes, electric dipole moments, flavor tests, neutrinos, Higgs couplings, cosmology, and consistency tests can reveal virtual or feebly coupled physics at otherwise inaccessible scales.
+
+\section{A disciplined workflow for particle-physics problems}
 Before calculating a proposed reaction, apply the conservation laws relevant to the interaction and regime. They can rule out a channel before any difficult integral is done. After that, distinguish what the established model predicts from what it leaves as measured input or an unresolved question.
 
 Energy-momentum and electric charge conservation strongly constrain reactions. Additional quantum numbers may be exact, approximate, or violated by particular interactions; a conservation rule from one regime should not be assumed universally.
 
-Established quantum field theories do not by themselves provide a complete quantum theory of gravity, identify the microscopic nature of dark matter, or explain every cosmological initial condition. These are open problems. Proposed answers should be distinguished from the tested framework used to calculate spectra and scattering.
+Use the following order to keep a calculation interpretable. First identify initial and final states and the frame. Second apply exact conservation laws and compute invariant kinematics. Third state the interaction and perturbative order, including every indistinguishable amplitude. Fourth handle spin, color, identical-particle factors, and phase space. Fifth connect the particle-level result to acceptance, efficiency, and detector resolution. Finally estimate theoretical, experimental, and statistical uncertainties and state the approximation's regime.
 
 Conservation is necessary but not sufficient for an appreciable rate. A channel can conserve energy, momentum, and charge yet be suppressed by a small coupling, a symmetry of the matrix element, or limited final-state phase space. This repeats a lesson from atomic selection rules and nuclear barriers: first ask whether the process is allowed, then ask what amplitude and accessible states determine how often it occurs.
 
-\learningcheck{Why can a relativistic collision require a description in which particle number changes? State what a Feynman diagram represents in a calculation.}
+\learningcheck{(1) Why can a relativistic collision require a description in which particle number changes? (2) Two massless photons have energies $E_1,E_2$ and opening angle $\theta$. Derive their invariant mass. (3) Explain why a Feynman diagram is not a literal particle trajectory. (4) Distinguish a parton, a hadron, and a jet. (5) A process has $\sigma=2\,\mathrm{fb}$, $\mathcal L_{\rm int}=300\,\mathrm{fb}^{-1}$, acceptance $0.40$, and efficiency $0.50$. Find the expected selected count before backgrounds. (6) Name two observations requiring physics beyond the minimal Standard Model, and state what each does \emph{not} uniquely determine.}
 
 \part{Astrophysics, Cosmology, and Synthesis}
 \chapter{Stars, compact objects, and the expanding universe}
@@ -3587,7 +3850,7 @@ The answers follow the order of the chapter exercises. A sketch answer describes
 \item \textbf{Atomic physics.} A photon supplies the energy gap through a nonzero interaction matrix element. Energy matching is necessary, while symmetry or polarization can make the relevant dipole matrix element vanish.
 \item \textbf{Condensed matter.} Periodicity produces Bloch states and energy bands. A completely filled isolated band has no nearby empty states for ordinary acceleration, while a partly filled band can support current in the simple band picture.
 \item \textbf{Nuclear physics.} List all initial and final particles and compare consistent total masses: $Q=(M_i-M_f)c^2$. Momentum, charge, and other relevant quantum numbers must also be conserved; a positive $Q$ does not determine the rate.
-\item \textbf{Particle physics.} Relativistic energy can create particle--antiparticle excitations, so fixed particle number is insufficient. A Feynman diagram labels a term in an amplitude expansion, including vertices and propagators; it is not a literal trajectory.
+\item \textbf{Particle physics.} (1) Relativistic energy can create particle--antiparticle excitations, so fixed particle number is insufficient. (2) For $p_i=(E_i,E_i\hat{\vect n}_i)$, $M_{\gamma\gamma}^2=-(p_1+p_2)^2=2E_1E_2(1-\cos\theta)$. (3) A Feynman diagram labels a term in an amplitude expansion, including vertices and propagators; it is not a spacetime photograph. (4) A parton is a short-distance quark or gluon constituent, a hadron is an observable color-singlet bound state, and a jet is a reconstructed collimated spray produced by parton radiation and hadronization. (5) $N=2\times300\times0.40\times0.50=120$. (6) Examples: oscillations require neutrino mass differences but do not select a Dirac or Majorana mechanism; gravitational dark-matter evidence requires unseen gravitating matter but does not identify its particle or coupling; the baryon asymmetry requires an adequate dynamical explanation but does not select one extension.
 \item \textbf{Astrophysics and cosmology.} A pressure gradient balances gravity inside a stable star, with the pressure supplied by thermal, radiation, or degeneracy physics. A systematic relation between cosmological redshift and distance supports an expanding scale factor after local motions are accounted for.
 \item \textbf{Uncertainty and data.} The fractional uncertainty is $0.1/2.0=0.05$, or $5\%$. Repetition reduces independent random error but preserves a fixed $0.2\,\mathrm s$ calibration bias.
 \item \textbf{Numerical verification.} The change from $1.42$ to $1.36$ shows unresolved timestep error. Calculate $Q(0.025)$ and compare successive differences with the method's expected order. Energy, momentum, probability norm, or a known limiting solution can provide a check.
