@@ -3368,7 +3368,8 @@ P_{\alpha\to\beta}=\sin^2(2\theta)\sin^2(\Delta\varphi/2).
 \end{equation}
 This recovers the stated formula. Both mixing and a nonzero relative phase are necessary; equal masses would eliminate this oscillation phase difference.
 
-\section{Quantum chromodynamics, hadrons, and jets}
+\section{Quantum chromodynamics}
+\subsection{Color and gluon self-interactions}
 Quarks occur in three colors and transform in the fundamental representation of $SU(3)_C$; eight gluon fields correspond to its generators. The QCD Lagrangian is schematically
 \begin{equation}
 \mathcal L_{\rm QCD}=-\frac14G^a_{\mu\nu}G^{a\mu\nu}
@@ -3376,8 +3377,44 @@ Quarks occur in three colors and transform in the fundamental representation of 
 \end{equation}
 Gluon self-interactions distinguish QCD from QED and drive the opposite high-energy behavior of its coupling.
 
+Write a quark of a given flavor as a three-component column $q$ in color space. Under $U\in SU(3)_C$, $q\to Uq$ and $\bar q\to\bar q U^\dagger$. The Hermitian traceless color generators span an eight-dimensional space: a Hermitian $3\times3$ matrix has nine real parameters and tracelessness removes one. The gluons transform in the adjoint representation associated with these generators. Using the covariant-derivative convention above,
+\begin{equation}
+[D_\mu,D_\nu]=\ii g_s G_{\mu\nu}^aT^a.
+\end{equation}
+Expanding the commutator yields derivative terms and a term quadratic in the gluon field. Squaring $G_{\mu\nu}^a$ in the Lagrangian gives both three-gluon and four-gluon vertices. A quark can change color at a quark--gluon vertex, while its flavor is unchanged by that vertex.
+
+\subsection{Asymptotic freedom and the running coupling}
+Define $\alpha_s=g_s^2/(4\pi)$ at renormalization scale $\mu$. With $n_f$ active quark flavors and away from heavy-quark thresholds, the one-loop evolution is
+\begin{equation}
+\od{\alpha_s}{\ln\mu}=-\frac{\beta_0}{2\pi}\alpha_s^2
++O(\alpha_s^3),\qquad \beta_0=11-\frac{2}{3}n_f.
+\end{equation}
+The gluon contribution drives antiscreening, while quark loops contribute screening. Since $\beta_0>0$ for all six Standard Model quark flavors, increasing $\mu$ decreases the coupling. This is asymptotic freedom. For a hard process with momentum transfer $Q$, choosing $\mu$ near $Q$ helps keep logarithms of $Q/\mu$ small.
+
+At one loop, differentiating $1/\alpha_s$ gives the constant $\beta_0/(2\pi)$. Integrating between two scales gives
+\begin{equation}
+\frac{1}{\alpha_s(\mu)}=\frac{1}{\alpha_s(\mu_0)}
++\frac{\beta_0}{2\pi}\ln\frac{\mu}{\mu_0}
+=\frac{\beta_0}{2\pi}\ln\frac{\mu}{\Lambda_{\rm QCD}}.
+\end{equation}
+The integration constant $\Lambda_{\rm QCD}$ is an energy scale whose value depends on the scheme and the active-flavor description. The formal divergence there signals the breakdown of this perturbative solution. For the original analysis of the high-energy behavior, see
+\href{https://doi.org/10.1103/PhysRevLett.30.1343}{Gross and Wilczek (1973)}
+and \href{https://doi.org/10.1103/PhysRevLett.30.1346}{Politzer (1973)}.
+
+\begin{example}[Running between two hard scales]
+Take $\alpha_s(10\,\mathrm{GeV})=0.18$ as a rounded input and use five active flavors between $10$ and $100\,\mathrm{GeV}$. Then $\beta_0=23/3$ and the one-loop change in $1/\alpha_s$ is $(23/6\pi)\ln10\simeq2.81$. This gives $\alpha_s(100\,\mathrm{GeV})\simeq0.12$. The estimate uses a fixed flavor count and omits higher-loop terms.
+\end{example}
+
+\subsection{Color singlets, confinement, and lattice QCD}
+The color factor $\bar q_iq^i$ of a meson is invariant because $U^\dagger U=I$. A three-quark color factor uses the antisymmetric tensor $\varepsilon_{ijk}q_1^i q_2^j q_3^k$, where the subscripts label the three quark factors. Under $U$ this contraction acquires the factor $\det U=1$. These contractions explain how colored fields combine into color-neutral operators. They leave spin, flavor, and spatial structure to be specified separately.
+
 At large momentum transfer, the running strong coupling becomes small enough for perturbation theory. At hadronic distances it becomes strong, and quarks and gluons hadronize into color-singlet states. Confinement is supported by experiment and nonperturbative calculations, but it is not derived by naively extrapolating a few perturbative diagrams.
 
+For heavy static color sources, a useful picture is a tube of chromoelectric flux between the sources. Over a range of separations its energy grows roughly as $\sigma_{\rm string}r$, with $\sigma_{\rm string}$ an energy per unit length. With dynamical light quarks, the flux tube can break through pair creation, yielding two color-singlet hadrons. The linear potential describes a regime before string breaking.
+
+Lattice QCD evaluates the theory numerically on a Euclidean spacetime grid. Gauge fields are represented by $SU(3)$ matrices on links between neighboring sites. To extract a hadron mass, choose an operator with its quantum numbers and compute the correlation function at Euclidean time separation $t$. The spectral form at zero momentum is $C(t)=\sum_n A_n\ee^{-E_n t}$. When the lowest state with nonzero overlap dominates, the slope of $\ln C(t)$ approaches $-E_0$. Calculations control discretization and finite-volume effects by repeating at multiple lattice spacings and volumes.
+
+\subsection{Partons, hadrons, and jets}
 Deep-inelastic scattering resolves pointlike partons. Parton distribution functions $f_i(x,Q^2)$ give densities, in a specified factorization scheme, for a constituent of type $i$ carrying momentum fraction $x$ at scale $Q$. A hadronic cross section factorizes schematically as
 \begin{equation}
 \sigma_{AB\to X}=\sum_{ij}\int_0^1\dd x_1\dd x_2\,
