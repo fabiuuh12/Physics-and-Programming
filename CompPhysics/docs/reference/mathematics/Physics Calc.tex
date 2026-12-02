@@ -2092,6 +2092,16 @@ E'^2-c^2B'^2=\gamma^2E^2(1-v^2/c^2)=E^2.
 \end{equation}
 A magnetic component has appeared, but the invariant is unchanged. For a vacuum plane wave, both $E^2-c^2B^2$ and $\vect E\cdot\vect B$ vanish. No inertial boost can turn a nonzero such wave into a purely electric static field.
 
+\section{Relativistic Doppler shift from the wave phase}
+Consider light moving along the positive $x$ direction with phase $kx-\omega t$ and $k=\omega/c$. Express the phase in the coordinates of an observer receding along that direction, using $x=\gamma(x'+vt')$ and $t=\gamma(t'+vx'/c^2)$. Collecting the coefficient of $-t'$ gives
+\[
+\frac{\omega'}{\omega}=\gamma(1-\beta)=\sqrt{\frac{1-\beta}{1+\beta}},\qquad \beta=v/c.
+\]
+Phase counts cycles and is invariant, while frequency measures cycles per unit observer time. More generally, for a photon at angle $\theta$ to the boost in the original frame, $\omega'=\gamma\omega(1-\beta\cos\theta)$. The angle must be specified in that frame.
+\begin{example}[Recovering a recession speed]
+A laboratory line at $500\,\mathrm{nm}$ is observed at $750\,\mathrm{nm}$. For a purely radial special-relativistic Doppler shift the wavelength ratio $R$ gives $\beta=(R^2-1)/(R^2+1)=5/13$. The same conversion requires a different model when the wavelength stretch is caused by cosmological expansion.
+\end{example}
+
 \learningcheck{Two observers disagree about elapsed time between events. Identify what each must know about the events and their relative motion before comparing measurements.}
 
 \part{Geometry, Topology, and Continuous Symmetry}
@@ -2127,6 +2137,14 @@ Refining the decomposition changes $V,E,F$ but preserves their combination. A sp
 
 \begin{example}[A loop around a missing point]
 The punctured plane $\mathbb R^2\setminus\{0\}$ has loops that wind around the missing origin. A loop with winding one cannot contract to a point without crossing the removed point. Radial projection onto the unit circle preserves this information, so its fundamental group is also $\mathbb Z$.
+\end{example}
+
+\section{Covering spaces and winding}
+The map $p:\mathbb R\to S^1$ given by $p(u)=\ee^{2\pi\ii u}$ wraps the line around the circle. Every sufficiently short arc has disjoint inverse images, each mapped bijectively onto the arc. A continuous path on the circle lifts to a continuous path on the line once its starting lift is fixed. One constructs the lift by subdividing the path into pieces lying in short arcs and choosing the branch that agrees with the preceding endpoint.
+
+For a loop, the difference of the lifted endpoints is an integer. It varies continuously under a deformation of loops and therefore stays constant. Conversely, lifts with the same endpoints can be interpolated linearly and then projected back to the circle. Together these facts explain why winding gives a complete classification of based loops on the circle.
+\begin{example}[Two winding numbers on a torus]
+On $S^1\times S^1$, lift the two angles independently to $\mathbb R^2$. A loop with lift from $(0,0)$ to $(2,-1)$ winds twice in the first circle and once backward in the second. Concatenating with a loop of winding $(-1,3)$ gives $(1,2)$.
 \end{example}
 
 \learningcheck{Classify loops on a circle with winding numbers $2$, $-1$, and $0$. Calculate $V-E+F$ for the surface of a cube. Explain why cutting a torus can change a topological invariant even though stretching it cannot.}
@@ -2195,6 +2213,14 @@ Differential forms are antisymmetric covariant tensors designed for integration.
 \end{equation}
 The fundamental theorem of calculus, the divergence theorem, and the ordinary Stokes theorem are instances of this statement. In electromagnetism, the field strength is naturally a two-form, and homogeneous Maxwell equations become a single relation $\dd F=0$.
 
+\section{Intrinsic curvature of a surface}
+A sphere of radius $a$ has metric $a^2(\dd\theta^2+\sin^2\theta\,\dd\phi^2)$. In meridian-distance coordinates $u=a\theta$ this has the form $\dd u^2+f(u)^2\dd\phi^2$, with $f=a\sin(u/a)$. For this form the nonzero connection terms are $\Gamma^u_{\phi\phi}=-ff'$ and $\Gamma^\phi_{u\phi}=\Gamma^\phi_{\phi u}=f'/f$. Substituting into the curvature tensor gives $R_{u\phi u\phi}=-ff''$ in the convention where the sphere has positive curvature. Dividing by the metric determinant gives Gaussian curvature $K=-f''/f$.
+
+For plane polar coordinates $f=u$, so $K=0$ away from the coordinate singularity. On the sphere $f''=-f/a^2$, giving $K=1/a^2$. A cylinder unrolls locally to a plane and also has zero intrinsic curvature, even though its embedding bends in space.
+\begin{example}[A triangle with three right angles]
+Follow the equator through a quarter turn and connect both endpoints to the north pole by meridians. The angles sum to $3\pi/2$ and the enclosed area is one eighth of the sphere, $\pi a^2/2$. The angular excess equals $K$ times the area.
+\end{example}
+
 \learningcheck{For the polar-plane metric, identify $g_{rr}$ and $g_{\phi\phi}$ and calculate the area element. Explain why a nonzero $\Gamma^\rho{}_{\mu\nu}$ is insufficient evidence of curvature. State what kind of region can integrate a two-form.}
 
 \chapter{Lie groups and Lie algebras}
@@ -2255,6 +2281,17 @@ For small rotations $\epsilon J_x$ and $\delta J_y$, reversing their order chang
 =\epsilon\delta[J_x,J_y]=\epsilon\delta J_z.
 \end{equation}
 The commutator says that the mismatch is an infinitesimal rotation about the third axis.
+\end{example}
+
+\section{Noncommuting transformations and their commutator}
+For two matrix generators $A,B$, expand each exponential through second order in $\epsilon$. The linear terms cancel in the group commutator, as do the terms proportional to $A^2$ and $B^2$. The surviving cross terms give
+\[
+\ee^{\epsilon A}\ee^{\epsilon B}\ee^{-\epsilon A}\ee^{-\epsilon B}
+=I+\epsilon^2[A,B]+O(\epsilon^3).
+\]
+This calculation extracts the Lie bracket from finite group operations. A closed sequence of four intended steps can therefore leave a residual transformation when the generators fail to commute.
+\begin{example}[Commutator of two rotation generators]
+Let $J_i\vect v=\hat{\vect e}_i\times\vect v$. The vector triple-product identity gives $[J_x,J_y]\vect v=\hat{\vect e}_z\times\vect v$. The four-step product is therefore a rotation about $z$ through angle $\epsilon^2$ to leading order. Reversing the order of the first two generators and their corresponding inverse steps reverses the sign.
 \end{example}
 
 \learningcheck{Exponentiate the $SO(2)$ generator using $J^2=-I$. Explain why $SO(2)$ is Abelian but $SO(3)$ is not. Evaluate $U(2\pi,\hat{\vect n})$ for a spinor and state why its minus sign does not alter a single measurement probability.}
@@ -2390,6 +2427,20 @@ The leading binary power law can be turned into an inspiral law using Newtonian 
 \end{equation}
 The negative sign shows shrinking separation. Since orbital frequency scales as $a^{-3/2}$, the signal grows faster as the system loses energy. This argument assumes a slowly evolving circular weak-field orbit. The Hawking temperature and entropy, by contrast, are semiclassical results quoted here; they cannot be obtained by Newtonian energy balance alone.
 
+\section{Circular orbits and stability in Schwarzschild spacetime}
+Use $G=c=1$ and restrict a massive test particle to the equatorial plane. Time-translation and axial symmetries give conserved specific energy $e$ and angular momentum $\ell$. The four-velocity normalization then gives
+\[
+\dot r^2+V(r)=e^2,\qquad V(r)=(1-2M/r)(1+\ell^2/r^2),
+\]
+where the dot is a proper-time derivative. Circular motion requires $V'=0$, yielding $\ell^2=Mr^2/(r-3M)$. For a small radial displacement at fixed $\ell$, the sign of $V''$ determines stability. Substituting the circular-orbit value gives
+\[
+V''=\frac{2M(r-6M)}{r^3(r-3M)}.
+\]
+Circular timelike orbits are stable above $6M$ and unstable between $3M$ and $6M$. Restoring units gives the innermost stable circular orbit at $6GM/c^2$ for a nonrotating black hole.
+\begin{example}[Two circular orbits]
+At $r=8M$ the curvature of $V$ is positive, and small radial perturbations oscillate in the effective potential. At $r=5M$ the curvature is negative, and a small displacement can grow. The result assumes a test particle, negligible dissipation, and a Schwarzschild exterior.
+\end{example}
+
 \learningcheck{Describe in words how a freely falling object moves in curved spacetime. Give one observation that distinguishes the theory from Newtonian gravity.}
 
 \part{Quantum Physics}
@@ -2500,6 +2551,16 @@ For $H=p^2/(2m)+V(x)$, the commutators are $[H,x]=-\ii\hbar p/m$ and $[H,p]=\ii\
 \avg{V'(x)}=V'(\bar x)+\tfrac12V^{(3)}(\bar x)(\Delta x)^2+\cdots.
 \end{equation}
 The linear fluctuation term averages to zero. A narrow packet in a smoothly varying force can follow approximately classical mean motion; a quadratic potential makes the displayed correction vanish exactly.
+
+\section{Sequential measurements and conditional probabilities}
+For a projective measurement with projectors $P_a$, the probability of outcome $a$ is $p_a=\bra{\psi}P_a\ket{\psi}$. Conditioned on that outcome with $p_a>0$, the ideal projected state is $P_a\ket{\psi}/\sqrt{p_a}$. If a second measurement uses projectors $Q_b$ and intervening evolution $U$, the joint probability is
+\[
+p(a,b)=\norm{Q_b U P_a\ket{\psi}}^2.
+\]
+The factors appear in chronological order from right to left. Summing $p(a,b)$ over $a$ describes a recorded first measurement whose result is ignored. If the first measurement is omitted, the amplitudes from the different $P_a$ components can interfere.
+\begin{example}[Measuring spin along two axes]
+Start with spin up along $z$. An intervening $x$ measurement yields either $x$ outcome with probability $1/2$. Each projected state has probability $1/2$ of yielding spin down along $z$, so the total probability of spin down is $1/2$. Without the $x$ measurement and with $U=I$, it is zero.
+\end{example}
 
 \learningcheck{A state is a sum of two alternatives. Explain why amplitudes are added before probabilities are calculated. What does normalization guarantee?}
 
@@ -2636,6 +2697,17 @@ For the ground state, try $R(r)=A\ee^{-r/a}$ with $\ell=0$. Its radial Laplacian
 \end{equation}
 The $1/r$ coefficient must vanish: $a=\hbar^2/(\mu\kappa)=a_\mu/Z$. The remaining constant gives $E_1=-\mu\kappa^2/(2\hbar^2)$. Higher levels require solving the radial polynomial problem with the same boundary conditions; that further step yields the $1/n^2$ spectrum.
 
+\section{Finite wells and bound-state matching}
+For a well with $V=-V_0$ on $|x|<a$ and zero outside, bound states have $-V_0<E<0$. Define $k=\sqrt{2m(E+V_0)}/\hbar$ and $\kappa=\sqrt{-2mE}/\hbar$. An even solution inside is $A\cos(kx)$, and a decaying exterior solution for $x>a$ is $B\ee^{-\kappa(x-a)}$. Continuity of both the function and its derivative gives $B=A\cos(ka)$ and $-Ak\sin(ka)=-\kappa B$. For odd parity the inner solution is a sine. Hence the matching rules are
+\[
+k\tan(ka)=\kappa\quad\text{(even)},\qquad
+-k\cot(ka)=\kappa\quad\text{(odd)}.
+\]
+To solve them graphically, use $z=ka$ and $z_0=a\sqrt{2mV_0}/\hbar$, so that $\kappa a=\sqrt{z_0^2-z^2}$. Intersections on positive branches with $0<z<z_0$ give normalizable states. At $E=0$ the decay length diverges.
+\begin{example}[When an odd state first appears]
+The first positive branch of $-z\cot z$ begins at $\pi/2$. An odd bound state first becomes possible for $z_0>\pi/2$. On the first even branch, $z\tan z$ rises from zero and intersects the decreasing right-hand side for every $z_0>0$.
+\end{example}
+
 \learningcheck{For a particle in an infinite well, sketch the lowest stationary wavefunction. Identify where it must vanish and why its energy is not zero.}
 
 \chapter{Quantum approximation methods and scattering}
@@ -2742,6 +2814,16 @@ For incident amplitude one, $j_{\rm in}=\hbar k/m$. Far away, the outgoing spher
 \end{equation}
 The distance cancels, explaining $\dd\sigma/\dd\Omega=|f|^2$. For a central potential, partial waves separate the angular-momentum channels; phase shifts measure how much each radial wave differs from free motion. The complicated interaction region is encoded in those shifts before the outgoing channels are recombined.
 
+\section{Avoided crossings and degenerate perturbation theory}
+Near a two-level degeneracy, keep both states and diagonalize their projected Hamiltonian. After subtracting the mean energy, suppose it takes the form
+\[
+H=\begin{pmatrix}\Delta/2 & v\\v^*&-\Delta/2\end{pmatrix}.
+\]
+Its characteristic equation is $E^2-\Delta^2/4-|v|^2=0$. The gap is therefore $\sqrt{\Delta^2+4|v|^2}$ and has minimum $2|v|$ at $\Delta=0$. There the eigenstates are equal-weight superpositions, with a relative phase set by $v$. Any additional discarded levels must be sufficiently far away for this two-state projection to be accurate.
+\begin{example}[Recovering the perturbation series]
+For $\Delta>0$ and $|v|\ll\Delta$, expand the positive eigenvalue to get $E_+=\Delta/2+|v|^2/\Delta+O(|v|^4/\Delta^3)$. At $\Delta=0$ the exact eigenvalue is $|v|$. The apparent divergence of the truncated expression identifies the need to treat both levels together.
+\end{example}
+
 \learningcheck{Before using perturbation theory, what should you compare to judge whether the added interaction is small? Name one result that the approximation can predict.}
 
 \chapter{Identical particles, entanglement, and quantum information}
@@ -2817,6 +2899,16 @@ If an environment becomes correlated with the qubit, the joint state may be $\al
 (\rho_{\rm qubit})_{01}=\alpha\beta^*\langle e_1|e_0\rangle.
 \end{equation}
 Nearly orthogonal environmental records suppress this coherence. This calculation shows how interference can become inaccessible locally while the full system still undergoes quantum evolution.
+
+\section{Schmidt decomposition and entanglement entropy}
+Write a normalized bipartite state as $\sum_{ij}M_{ij}\ket{i}\ket{j}$. The singular value decomposition of $M$ gives orthonormal local bases in which the state is $\sum_k s_k\ket{u_k}\ket{v_k}$, with $\sum_k s_k^2=1$. Taking the partial trace removes the terms with different $v_k$ because those states are orthogonal. The reduced eigenvalues are $p_k=s_k^2$ and the pure-state entanglement entropy in bits is
+\[
+S=-\sum_k p_k\log_2p_k.
+\]
+Local unitary transformations change the bases and preserve the singular values.
+\begin{example}[A biased entangled pair]
+For $\sqrt{3/4}\ket{00}+\sqrt{1/4}\ket{11}$ the Schmidt probabilities are $3/4$ and $1/4$. Each subsystem has entropy about $0.811$ bits, compared with one bit for equal weights. The joint state remains pure.
+\end{example}
 
 \learningcheck{A pair of qubits is in an entangled pure state. Explain how one qubit can have a mixed reduced state even though the pair has a pure state.}
 
@@ -2909,6 +3001,18 @@ For a simple phase-damping model, the off-diagonal density-matrix element evolve
 \end{equation}
 while the diagonal probabilities remain fixed. A useful visual therefore shows the Bloch vector shrinking toward the measurement axis, alongside the circuit and the changing probability histogram. The picture must distinguish a changing amplitude from a changing classical probability and must report the noise model used.
 
+\section{Phase kickback and phase estimation}
+Suppose a unitary obeys $U\ket{u}=\ee^{2\pi\ii\varphi}\ket{u}$. A control in $(\ket0+\ket1)/\sqrt2$ and target $\ket{u}$ pass through controlled $U$. The target factors out, leaving the relative phase $\ee^{2\pi\ii\varphi}$ on the control's $\ket1$ amplitude. A Hadamard followed by measurement gives zero with probability $(1+\cos 2\pi\varphi)/2$.
+
+With $m$ control qubits and controlled powers $U^{2^j}$, the phase in control basis state $\ket{k}$ becomes $\ee^{2\pi\ii k\varphi}$. The inverse discrete Fourier transform yields amplitude
+\[
+a_y=2^{-m}\sum_{k=0}^{2^m-1}\ee^{2\pi\ii k(\varphi-y/2^m)}.
+\]
+For exact $m$-bit phases, the geometric sum vanishes except at the matching index. Other phases produce a distribution concentrated near the closest grid points.
+\begin{example}[An exactly representable phase]
+With $m=3$ and $\varphi=3/8$, the Fourier sum returns $y=3$ with unit probability in an ideal circuit. With an input superposition of distinct eigenphases on that grid, the measurement probabilities are the input weights of their eigenspaces.
+\end{example}
+
 \learningcheck{Apply a Hadamard gate twice to the state $\ket0$. What state results, and what does this show about interference?}
 
 \part{Atoms, Materials, Nuclei, and Particles}
@@ -2973,6 +3077,14 @@ U(R)\simeq U(R_e)+\tfrac12U''(R_e)(R-R_e)^2,
 \qquad \omega=\sqrt{\frac{U''(R_e)}\mu}.
 \end{equation}
 This is the oscillator again, now for relative nuclear motion. Rotation at nearly fixed separation has classical energy $L^2/(2I)$; replacing $L^2$ by its eigenvalue $\hbar^2J(J+1)$ yields the rotor spectrum. The approximations neglect bond stretching during rotation and anharmonicity at large vibration amplitude, giving clear directions for later corrections.
+
+\section{Rotational and vibrational spectra of diatomic molecules}
+Near its equilibrium separation $r_e$, expand the molecular potential as $V(r_e)+\tfrac12 k(r-r_e)^2$. The relative coordinate behaves as a harmonic oscillator with reduced mass $\mu=m_1m_2/(m_1+m_2)$ and angular frequency $\sqrt{k/\mu}$. For rotation at fixed separation, $I=\mu r_e^2$ and $E_J=BJ(J+1)$ with $B=\hbar^2/(2I)$. In the rigid-rotor model, electric dipole absorption for a molecule with a permanent dipole has $\Delta J=+1$, giving adjacent transition energies $2B(J+1)$.
+
+These models separate vibration and rotation. At higher excitation the molecule stretches during rotation, and the vibrational potential becomes appreciably anharmonic. Spectral departures from equal spacing carry information about these corrections.
+\begin{example}[Isotope substitution]
+If isotope substitution doubles $\mu$ while $k$ and $r_e$ are approximately unchanged, the rotational spacing falls by a factor of two and the vibrational spacing falls by a factor of $\sqrt2$. The two scalings help distinguish rotational and vibrational lines.
+\end{example}
 
 \learningcheck{Explain how a photon can cause a transition between two atomic energy levels. Why does matching the energy gap alone not guarantee that the transition occurs?}
 
@@ -3078,6 +3190,18 @@ Quasiparticles, order parameters, and effective theories illustrate emergence: t
 
 Read the Hall formula as two separate statements. The combination $e^2/h$ supplies the conductance scale; the integer $\nu$ contains the topological information. Dimensional analysis can identify a possible scale but cannot prove integer quantization or determine which integer a sample realizes. Those conclusions require the quantum states and their response. This is a useful place to remember the boundary between an instructive scaling argument and a full microscopic derivation.
 
+\section{The density of states near a band edge}
+Consider one isotropic parabolic band with $E=E_c+\hbar^2k^2/(2m^*)$ and degeneracy $g$. In a periodic volume $V$, each wave vector occupies volume $(2\pi)^3/V$ in reciprocal space. Counting the sphere of radius $k$ yields $N(E)/V=gk^3/(6\pi^2)$. Differentiating with respect to energy gives
+\[
+\frac{1}{V}\frac{\dd N}{\dd E}
+=\frac{g}{4\pi^2}\left(\frac{2m^*}{\hbar^2}\right)^{3/2}
+\sqrt{E-E_c}\qquad (E>E_c).
+\]
+The square root comes from the growth of the sphere's area and the conversion from $k$ to energy. A two-dimensional parabolic band has constant density of states because the number enclosed by a disk already grows linearly with energy.
+\begin{example}[Filling a three-dimensional band]
+At zero temperature a single spin-degenerate valley has $g=2$. For carrier density $n$, $k_F=(3\pi^2n)^{1/3}$ and $E_F-E_c\propto n^{2/3}$. An eightfold increase in density doubles $k_F$ and quadruples the Fermi energy measured from the band edge, provided the parabolic approximation still holds.
+\end{example}
+
 \learningcheck{Describe how a repeating crystal structure changes the allowed electron states. What physical difference would you expect between a filled band and a partly filled band?}
 
 \chapter{Nuclear physics}
@@ -3136,6 +3260,16 @@ The liquid-drop model explains bulk trends; the shell model treats nucleons in a
 At extreme density, neutron-rich matter is governed by degeneracy, nuclear interactions, and relativistic gravity. Its equation of state relates pressure to energy density and composition. Neutron-star structure therefore links microscopic many-body physics to macroscopic gravitational observations.
 
 For dense matter, the key output needed by a stellar model is an equation of state. Microscopic calculations determine how pressure changes with energy density and composition; gravitational balance then determines the density profile. This is a chain of models with distinct jobs. Agreement with one nuclear binding trend does not by itself establish the high-density equation of state needed inside a neutron star.
+
+\section{Separation energies and nuclear shell structure}
+Let $B(Z,N)$ denote the positive binding energy. The energy required to remove a neutron is $S_n(Z,N)=B(Z,N)-B(Z,N-1)$ because free-neutron rest energy cancels in the difference. A two-neutron separation energy is
+\[
+S_{2n}(Z,N)=B(Z,N)-B(Z,N-2).
+\]
+The two-neutron difference reduces the even--odd staggering from pairing when comparing even isotopes. Plotting $S_{2n}$ along a chain makes abrupt changes in binding visible. Beyond a neutron shell closure, the next occupied orbitals lie higher, so the next pair is generally less tightly bound. The separation-energy trend can also be affected by deformation and changes in the nuclear ground state.
+\begin{example}[Reading three binding energies]
+For hypothetical isotopes at fixed $Z$, take $B(Z,N-2)=168$, $B(Z,N)=187$, and $B(Z,N+2)=195$ in MeV. The successive two-neutron separation energies are $19$ and $8\,\mathrm{MeV}$. The drop identifies a feature to investigate with neighboring isotopes and excitation spectra.
+\end{example}
 
 \learningcheck{Two nuclei have different binding energies. Explain what additional information you need to decide whether a proposed reaction releases energy.}
 
@@ -3481,9 +3615,11 @@ A particle with $\Gamma=10^{-12}\,\mathrm{GeV}$ has $\tau\simeq6.6\times10^{-13}
 \section{From amplitudes to collider observables}
 A collider prediction passes through several layers:
 \begin{equation}
+\begin{gathered}
 \text{hard process}\longrightarrow\text{parton shower}
-\longrightarrow\text{hadronization}\longrightarrow\text{detector response}
-\longrightarrow\text{reconstructed objects}.
+\longrightarrow\text{hadronization}\\
+\longrightarrow\text{detector response}\longrightarrow\text{reconstructed objects}.
+\end{gathered}
 \end{equation}
 Fixed-order perturbation theory describes hard emissions; showers resum important soft and collinear radiation; phenomenological models describe hadronization; detector simulation maps stable particles to signals. Each layer carries assumptions and uncertainties.
 
@@ -3546,6 +3682,19 @@ Energy-momentum and electric charge conservation strongly constrain reactions. A
 Use the following order to keep a calculation interpretable. First identify initial and final states and the frame. Second apply exact conservation laws and compute invariant kinematics. Third state the interaction and perturbative order, including every indistinguishable amplitude. Fourth handle spin, color, identical-particle factors, and phase space. Fifth connect the particle-level result to acceptance, efficiency, and detector resolution. Finally estimate theoretical, experimental, and statistical uncertainties and state the approximation's regime.
 
 Conservation is necessary but not sufficient for an appreciable rate. A channel can conserve energy, momentum, and charge yet be suppressed by a small coupling, a symmetry of the matrix element, or limited final-state phase space. This repeats a lesson from atomic selection rules and nuclear barriers: first ask whether the process is allowed, then ask what amplitude and accessible states determine how often it occurs.
+
+\section{Two-body decay rates from invariant phase space}
+For a parent at rest with mass $M$, use relativistically normalized states and the on-shell measure $\dd^3p/[(2\pi)^3 2E]$. Each factor is invariant because it arises by integrating $\dd^4p\,\delta(E^2-|\vect p|^2-m^2)$ over positive energy, with the remaining $2\pi$ normalization included. The four-momentum delta function in the two-body rate sets $\vect p_2=-\vect p_1$ and imposes $E_1(p)+E_2(p)=M$.
+
+The radial delta-function integral introduces the inverse derivative $[p/E_1+p/E_2]^{-1}=E_1E_2/(pM)$ at the physical momentum $p_*$ given by two-body kinematics. Combining it with the measure and the parent normalization $1/(2M)$ gives, for distinguishable daughters,
+\[
+\frac{\dd\Gamma}{\dd\Omega}=
+\frac{p_*}{32\pi^2 M^2}\overline{|\mathcal M|^2}.
+\]
+For an angle-independent amplitude, integrate over $4\pi$. For identical daughters, divide the full angle integral by $2!$ to account for the two labelings of each final state.
+\begin{example}[A scalar decaying to a pair]
+For an angle-independent squared amplitude $g^2$ and two distinguishable daughters of equal mass $m$, the width is $g^2\sqrt{1-4m^2/M^2}/(16\pi M)$ for $M>2m$. Here $g$ has units of energy. At threshold the width vanishes through the phase-space factor even when $g$ remains finite.
+\end{example}
 
 \learningcheck{(1) Why can a relativistic collision require a description in which particle number changes? (2) Two massless photons have energies $E_1,E_2$ and opening angle $\theta$. Derive their invariant mass. (3) Explain why a Feynman diagram is not a literal particle trajectory. (4) Distinguish a parton, a hadron, and a jet. (5) A process has $\sigma=2\,\mathrm{fb}$, $\mathcal L_{\rm int}=300\,\mathrm{fb}^{-1}$, acceptance $0.40$, and efficiency $0.50$. Find the expected selected count before backgrounds. (6) Name two observations requiring physics beyond the minimal Standard Model, and state what each does \emph{not} uniquely determine.}
 
@@ -3657,6 +3806,16 @@ In the scalar-field units specified above,
 \rho+3p=2\dot\phi^2-2V(\phi).
 \end{equation}
 The acceleration equation with no separate cosmological constant therefore permits $\ddot a>0$ when $V>\dot\phi^2$. Potential domination gives $p\simeq-\rho$, analogous to a nearly constant vacuum component. Establishing a complete inflationary model additionally requires the field's dynamics, an end to the accelerated era, and predictions for perturbations. The inequality identifies the mechanism, not all of those ingredients.
+
+\section{Distances, redshift, and a universe filled with matter}
+In a spatially flat homogeneous model, a radial photon travels along a null path with $\dd\chi=c\,\dd t/a(t)$ when integrated from emission to observation using positive path length. Normalize $a(t_0)=1$. From $1+z=1/a$ one obtains $\dd z/\dd t=-(1+z)H(z)$, so the radial comoving distance is
+\[
+\chi(z)=c\int_0^z\frac{\dd z'}{H(z')}.
+\]
+For a source of bolometric luminosity $L$, each photon loses a factor $1+z$ in energy and the arrival interval stretches by the same factor. The flux is $L/[4\pi\chi^2(1+z)^2]$, giving luminosity distance $d_L=(1+z)\chi$ in the flat model. Conversely, transverse proper size at emission is $a(t_{\rm em})\chi$ times its angular size, so $d_A=\chi/(1+z)$.
+\begin{example}[An exactly integrable expansion history]
+In a flat matter-only universe $H(z)=H_0(1+z)^{3/2}$. Integration gives $\chi=2c[1-(1+z)^{-1/2}]/H_0$. Expanding near $z=0$ yields $\chi\simeq cz/H_0$. Higher-redshift distances depend on the full expansion history.
+\end{example}
 
 \learningcheck{What balances gravity inside an ordinary star? Explain how a measurement of redshift can give evidence about cosmic expansion.}
 
@@ -3788,6 +3947,16 @@ Treat verification as part of solving the problem, not a final cosmetic step. Fo
 
 When a check fails, change one thing at a time. If halving the time step changes the result but enlarging the spatial domain does not, the evidence points toward time discretization rather than the outer boundary. If the numerical result converges but still disagrees with experiment, revisit model assumptions and parameter uncertainty. Separating these questions prevents you from spending computation to refine the wrong physical model.
 
+\section{Richardson extrapolation and a convergence test}
+Suppose a numerical prediction has $Q(h)=Q_*+Ch^p+o(h^p)$ for resolution parameter $h$. Compute at $h$ and $h/2$ with all other parameters held fixed. Subtracting cancels $Q_*$, and solving for the leading bias gives
+\[
+Q_* \simeq Q(h/2)+\frac{Q(h/2)-Q(h)}{2^p-1}.
+\]
+With a third run at $h/4$, the ratio of successive differences should approach $2^p$. The comparison tests whether the runs have entered the range where one error power dominates. Cancellation between errors, roundoff, or a change of numerical regime can obscure the ratio.
+\begin{example}[Three resolutions]
+If $Q(h)=1.0400$, $Q(h/2)=1.0100$, and $Q(h/4)=1.0025$, the successive differences are $0.0300$ and $0.0075$. Their ratio is four, consistent with $p=2$. Extrapolating the last two runs gives $1.0000$ to the precision shown.
+\end{example}
+
 \learningcheck{A calculation gives $Q(0.1)=1.42$ and $Q(0.05)=1.36$ when only the timestep is changed. What does the difference suggest, and what further value would you calculate to test convergence? Name one conserved quantity or limiting case you could check.}
 
 \chapter{Connections across the subject}
@@ -3847,6 +4016,14 @@ Interaction energy divided by a level gap & Suitability of nondegenerate perturb
 No one approximation wins everywhere. A good solution identifies the relevant regime and estimates its own neglected effects.
 
 For example, a gas can be dilute enough for classical particle statistics while still requiring a fluid description over distances much larger than its mean free path. A slowly moving object can need quantum mechanics, while a rapidly moving dilute beam can be treated with relativistic particle kinematics. These comparisons answer different questions, so no single small parameter decides every approximation. State what you want to predict, identify the controlling ratios, and let those estimates guide the calculation.
+
+\section{Scaling links between diffusion and oscillation}
+A spatial Fourier mode $\ee^{\ii kx}$ is an eigenfunction of $\partial_x^2$ with eigenvalue $-k^2$. For diffusion, substituting $u(x,t)=a(t)\ee^{\ii kx}$ into $\partial_tu=D\partial_x^2u$ gives $a'=-Dk^2a$. For a wave with speed $c_{\rm w}$, $\partial_t^2u=c_{\rm w}^2\partial_x^2u$ gives $a''=-c_{\rm w}^2k^2a$. The same spatial operator yields exponential decay in the first case and oscillation in the second because the time evolution has a different order.
+
+On an interval of length $L$ with vanishing endpoints, both problems use sine modes with $k_n=n\pi/L$. The lowest mode sets the longest diffusion time and the longest wave period among the nonzero modes.
+\begin{example}[Doubling a system's size]
+At fixed $D$ the slowest decay time $L^2/(\pi^2D)$ increases fourfold when $L$ doubles. At fixed wave speed the fundamental period $2L/c_{\rm w}$ doubles. This difference in length scaling gives an experimental way to distinguish the two models.
+\end{example}
 
 \learningcheck{Choose two systems from different parts of the book that obey an oscillator equation. Identify the changing quantity and restoring effect in each.}
 
@@ -4004,6 +4181,27 @@ Try each problem before reading its solution. State assumptions and check dimens
 \item For $U(\theta)=\exp(-\ii\theta\sigma_z/2)$, calculate $U(2\pi)$ and $U(4\pi)$. Explain the distinction between the spinor state vector and its measurement probabilities.
 \end{enumerate}
 
+\section{Additional problems from relativity onward}
+\begin{enumerate}
+\item A light source recedes at $0.6c$. Find the observed wavelength in units of the emitted wavelength.
+\item On a torus concatenate two loops of winding $(2,-1)$ and then the reverse of a loop of winding $(1,3)$. Find the result.
+\item For the metric $\dd u^2+\sinh^2(u)\dd\phi^2$, calculate $K$ away from $u=0$.
+\item What is the leading correction to the small-step group commutator if $A$ and $B$ are interchanged?
+\item Evaluate $\ell^2$ for a Schwarzschild circular orbit at $r=6M$ and classify its radial stability at quadratic order.
+\item Start with spin up along $z$. Measure along an axis at angle $\theta$ to $z$, ignore that outcome, and immediately measure $z$. Find the probability of spin down.
+\item A finite square well has $ka$ bounded above by $z_0=1$. What parities of bound states are available?
+\item An avoided crossing has minimum gap $8\,\mathrm{meV}$. Find $|v|$ and the gap at $\Delta=6\,\mathrm{meV}$.
+\item Find the Schmidt probabilities of $(\ket{00}+\ket{01})/\sqrt2$.
+\item With four phase-estimation controls and phase $5/16$, what integer does the ideal circuit return?
+\item Holding the bond geometry and spring constant fixed, what happens to a vibrational line if the reduced mass quadruples?
+\item By what factor does the carrier density increase when $E_F-E_c$ quadruples in the parabolic three-dimensional band model?
+\item Binding energies at fixed $Z$ for $N-2,N,N+2$ are $100$, $115$, and $122\,\mathrm{MeV}$. Find the change in $S_{2n}$.
+\item A parent decays into two massless identical scalars with angle-independent amplitude $g$. Find its width.
+\item At $z=1$ in the flat model, find $d_L/d_A$.
+\item Three numerical results are $2.08$, $2.02$, and $2.005$ as the step is halved twice. Estimate the order and extrapolate.
+\item In the finite interval, compare mode $n=3$ with mode $n=1$ for diffusion lifetimes and wave frequencies.
+\end{enumerate}
+
 \chapter{Solutions and reasoning}
 \begin{enumerate}
 \item Solve $m\dot v=F_0-bv$: $v=(F_0/b)(1-\ee^{-bt/m})$. Thus $v_\infty=F_0/b$ and $t_{1/2}=(m/b)\ln2$. The velocity approaches the terminal value monotonically for positive $F_0,b$.
@@ -4034,6 +4232,27 @@ Every level shifts by $-f^2/(2m\omega^2)$. First order vanishes because $\avg x=
 \item The metric determinant is $g=\sin^2\theta$, so $\dd A=\sin\theta\,\dd\theta\dd\phi$. Therefore $A=\int_0^{2\pi}\dd\phi\int_0^\pi\sin\theta\dd\theta=4\pi$.
 \item To the requested order, the first product contains $\epsilon\delta J_xJ_y$ and the reversed product contains $\epsilon\delta J_yJ_x$. Their difference is $\epsilon\delta[J_x,J_y]=\epsilon\delta J_z$.
 \item Since $\sigma_z^2=I$, $U(2\pi)=\cos\pi I-\ii\sin\pi\sigma_z=-I$, while $U(4\pi)=I$. The first rotation changes a spinor's overall sign; every probability formed from an absolute square is unchanged.
+\end{enumerate}
+
+\section{Solutions to the additional problems}
+\begin{enumerate}
+\item The ratio is $\sqrt{1.6/0.4}=2$.
+\item Lift the paths and add displacements to obtain $(4,-2)-(1,3)=(3,-5)$.
+\item Since $f''=f$, $K=-1$.
+\item It becomes $\epsilon^2[B,A]=-\epsilon^2[A,B]$.
+\item Substitution gives $12M^2$. Here $V''=0$, so the quadratic restoring term vanishes at the marginal orbit.
+\item With $p=\cos^2(\theta/2)$, the two paths each contribute $p(1-p)$. Their sum is $\tfrac12\sin^2\theta$.
+\item There is one even intersection on the first branch. The first odd branch begins at $\pi/2>1$.
+\item The coupling magnitude is $4\,\mathrm{meV}$ and the gap is $\sqrt{36+64}\,\mathrm{meV}=10\,\mathrm{meV}$.
+\item The state factors as $\ket0(\ket0+\ket1)/\sqrt2$. Its sole nonzero Schmidt probability is one.
+\item It returns $5$ with certainty because the phase is on the Fourier grid.
+\item Its frequency halves because $\omega\propto\mu^{-1/2}$.
+\item The Fermi wave number doubles and the carrier density rises by $2^3=8$.
+\item It drops from $15$ to $7\,\mathrm{MeV}$, a change of $-8\,\mathrm{MeV}$.
+\item Use $p_*=M/2$, integrate over $4\pi$, and divide by $2!$. The result is $|g|^2/(32\pi M)$.
+\item The ratio is $(1+z)^2=4$.
+\item The difference ratio is four, giving order two. The two finest runs give $2.005+(2.005-2.02)/3=2.000$.
+\item The diffusion lifetime is one ninth as long and the wave frequency is three times as high.
 \end{enumerate}
 
 \chapter{Further study and a route through the material}
