@@ -21,6 +21,16 @@ Some scripts prompt for inputs; others accept command-line arguments. Read their
 | [network](network/) | DNS, certificates, ports and subdomain utilities |
 | [osint](osint/) | OSINT helper |
 | [vision](vision/README.md) | Camera-based presence detection and pose observations |
-| [web](web/) | HTTP headers, URL heuristics and a local server |
+| [web](web/) | Web crawler, HTTP headers, URL heuristics and a local server |
 
 Many utilities use only the standard library. Shared dependencies are in [`config/requirements.txt`](../../config/requirements.txt); see [Getting started](../../docs/GETTING_STARTED.md). The pose recorder uses `resources/models/pose_landmarker_lite.task` and stores its default database under `output/data/`.
+
+## Research web crawler
+
+From the repository root, start with a topic page and save matching pages as JSON Lines:
+
+```sh
+python3 "CompPhysics/src/cybertools/web/Web Crawler.py" https://www.nasa.gov/aeronautics/ --limit 15 --keyword aircraft > aircraft.jsonl
+```
+
+Each line contains the source URL, page title and extracted text. Repeat `--keyword` to match any of several terms, or omit it to collect every HTML page visited. The crawler follows links from unmatched pages too. It stays on the starting origin, consults robots.txt and waits at least one second between requests. The limit counts page requests, including redirects. It reads server-supplied HTML, so listings loaded by JavaScript and live market feeds require another data source.
