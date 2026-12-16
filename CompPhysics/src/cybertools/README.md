@@ -33,17 +33,29 @@ From the repository root, start with a topic page and save matching pages as JSO
 python3 "CompPhysics/src/cybertools/web/Web Crawler.py" https://www.nasa.gov/aeronautics/ --limit 15 --keyword aircraft > aircraft.jsonl
 ```
 
-Each line contains the source URL, page title and extracted text. Repeat `--keyword` to match any of several terms, or omit it to collect every HTML page visited. The crawler follows links from unmatched pages too. It stays on the starting origin, consults robots.txt and waits at least one second between requests. The limit counts page requests, including redirects. It reads server-supplied HTML, so listings loaded by JavaScript and live market feeds require another data source.
+Each line contains the source URL, page title and extracted text. Repeat `--keyword` to match any of several terms, or omit it to collect every HTML page visited. The crawler follows links from unmatched pages too. It stays on the starting origin, consults robots.txt and waits at least one second between requests. The limit counts page requests, including redirects. It reads server-supplied HTML, so listings loaded by JavaScript need another data source. For stock quotes and headlines, use the [market scout](../trading/README.md).
 
-Open the live discovery map from the repository root:
+## ORBIT intelligence console
+
+Open the crawler's interface from the repository root:
 
 ```sh
 python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --dashboard
 ```
 
-Press **Launch crawl** to explore the built-in aeronautics sample, or enter a public starting URL and your own keywords. Each edge records the first link or redirect through which the crawler discovered a page. Select a node to inspect its trail, highlighted passages, extracted text and original source. The local server prints its address and stops with Ctrl+C. Each new run replaces the previous map.
+The local server prints its address, opens your browser, and stops with Ctrl+C. Enter a target URL, optional keywords and a page budget, then press **Launch crawl**. The default URL crawls a built-in sample site that contains one of each entity type.
 
-Select **Username lookup** in the dashboard and enter an Instagram handle, with or without the leading @. Orbit checks the public profile page using the crawler's robots.txt and HTTPS settings. The result includes a direct link and any identifiable profile metadata Instagram serves. A restricted or unavailable response leaves account existence unconfirmed.
+| View | What it shows |
+| --- | --- |
+| **Graph** | Crawled pages and the entities found on them, as a live force-directed graph. Pages are linked to the pages they were discovered from and to everything found on them. Select a node to see its provenance (the pages it was found on), a confidence level based on how many pages confirm it, its attributes, matched passages, discovery trail and connections. **Expand** crawls again from a page or domain and merges the results. Click legend items to hide types, drag nodes, and scroll to zoom. **Export JSON** saves the whole graph. |
+| **Entities** | A table of every entity with type filters, search, and CSV/JSON export. |
+| **Sources** | Every page the crawl discovered, with its status, depth, entity count and keyword matches. |
+| **Markets** | Live quote cards from the [market scout](../trading/README.md): intraday chart with VWAP, day range, volume, EMAs, RSI, trend and scored headlines. Tickers found during a crawl appear as shortcuts, and ticker nodes in the graph have a **Load market data** button. |
+| **Lookup** | Checks one Instagram handle's public profile page with the crawler's robots.txt and HTTPS settings. A restricted or unavailable response leaves account existence unconfirmed. |
+
+Entity types are emails (text and `mailto:` links), phone numbers (`tel:` links and international numbers in text), external domains, social accounts (profile links on X, Instagram, Facebook, LinkedIn, GitHub, YouTube, TikTok, Reddit and others), documents (PDF, Office, CSV and ZIP links), IPv4 addresses, stock tickers (`$CASHTAG` or `NASDAQ: XYZ`) and keyword matches. Extraction is pattern-based: check an entity's source before relying on it. Each page contributes at most 40 entities of each type.
+
+The crawler stays on the starting site, consults robots.txt, waits at least one second between requests and reads only server-rendered HTML. A new crawl replaces the graph, and **Expand** adds to it.
 
 ### ARGUS spider playground and reader
 

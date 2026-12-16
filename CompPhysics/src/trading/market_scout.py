@@ -126,6 +126,7 @@ def parse_chart(payload):
         "trend": None if fast is None or slow is None or len(closes) < 21 else ("up" if fast > slow else "down"),
         "rsi": round(strength, 2) if strength is not None else None,
         "bars": len(rows),
+        "closes": [round(c, 4) for c in closes[-160:]],
         "last_bar": datetime.fromtimestamp(rows[-1][0], timezone.utc).isoformat() if rows else None,
         "exchange": meta.get("fullExchangeName") or meta.get("exchangeName"),
         "currency": meta.get("currency"),

@@ -137,11 +137,19 @@ def crawl(seed, limit, keywords, emit=None):
             body = " ".join(" ".join(page.words).split())
             searchable = (title + " " + body).casefold()
             matches = [word for word in keywords if word.casefold() in searchable]
-            report("page", url=url, title=title, text=body, matches=matches, metadata=page.metadata)
-            if not keywords or matches:
-                yield {"url": url, "title": title, "text": body}
             links = page.links
             base = urljoin(url, page.base or "")
+            if emit:
+                absolute = []
+                for link in links:
+                    try:
+                        absolute.append(urldefrag(urljoin(base, link.strip())).url)
+                    except ValueError:
+                        continue
+                report("page", url=url, title=title, text=body, matches=matches, metadata=page.metadata,
+                       links=list(dict.fromkeys(absolute))[:500])
+            if not keywords or matches:
+                yield {"url": url, "title": title, "text": body}
         except HTTPError as error:
             with error:
                 if error.code in {301, 302, 303, 307, 308} and error.headers.get("Location"):

@@ -1,172 +1,170 @@
 "use strict";
-const byId = id => document.getElementById(id);
-const nodes = new Map();
-const columns = [];
-let selected = null;
+const $ = id => document.getElementById(id);
+const pages = new Map();     // url -> page record
+const entities = new Map();  // "type:value" -> entity record
+let rootUrl = null;
+let crawling = false;
+let lastMarket = [];
+const typeFilter = new Set();
 
-function element(tag, text) {
+function el(tag, text, className) {
   const node = document.createElement(tag);
-  node.textContent = text;
+  if (text !== undefined && text !== null) node.textContent = text;
+  if (className) node.className = className;
   return node;
 }
-
-function label(page) {
-  return page.title || new URL(page.url).pathname || page.url;
+function dot(type) { const i = el("i"); i.style.background = TYPES[type]?.color || "#888"; return i; }
+function safeHref(url) {
+  try { const u = new URL(url); return ["http:", "https:"].includes(u.protocol) ? u.href : null; } catch { return null; }
+}
+function link(text, url, className) {
+  const href = safeHref(url);
+  if (!href) return el("span", text, className);
+  const a = el("a", text, className);
+  a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
+function pageLabel(page) {
+  if (page.title) return page.title;
+  try { const u = new URL(page.url); return u.pathname === "/" ? u.host : u.pathname; } catch { return page.url; }
+}
+function entityId(type, value) { return type + ":" + value.toLowerCase(); }
+function logEvent(text) { $("lastEvent").textContent = text; }
+function download(name, mime, text) {
+  const a = el("a"); a.href = URL.createObjectURL(new Blob([text], {type: mime})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function trail(page) {
-  const path = [];
-  while (page) {
-    path.unshift(page);
-    page = nodes.get(page.parent);
+// ---------------- graph ----------------
+const graph = new OrbitGraph($("graph"), {
+  onSelect: node => inspect(node),
+  onHover: (node, x, y) => {
+    const tip = $("tooltip");
+    if (!node) { tip.hidden = true; return; }
+    tip.replaceChildren(el("em", TYPES[node.type]?.label || node.type), document.createTextNode(node.label || node.id));
+    tip.hidden = false;
+    tip.style.left = Math.min(x + 14, $("graph").clientWidth - 330) + "px";
+    tip.style.top = (y + 14) + "px";
+  },
+});
+
+function renderLegend() {
+  const counts = {};
+  for (const n of graph.nodes.values()) counts[n.type] = (counts[n.type] || 0) + 1;
+  const legend = $("legend");
+  legend.replaceChildren();
+  for (const [type, info] of Object.entries(TYPES)) {
+    if (!counts[type] && graph.nodes.size) continue;
+    const b = el("button");
+    b.setAttribute("aria-pressed", String(!graph.hidden.has(type)));
+    b.title = graph.hidden.has(type) ? "Show " + info.label : "Hide " + info.label;
+    b.append(dot(type), info.label);
+    if (counts[type]) b.append(el("small", counts[type]));
+    b.onclick = () => {
+      graph.hidden.has(type) ? graph.hidden.delete(type) : graph.hidden.add(type);
+      graph.alpha = Math.max(graph.alpha, 0.2);
+      renderLegend();
+    };
+    legend.append(b);
   }
-  return path;
 }
 
-function inspect(url) {
-  selected = url;
-  const page = nodes.get(url);
-  const path = trail(page);
-  for (const entry of nodes.values()) {
-    entry.button.classList.toggle("selected", entry === page);
-    entry.button.classList.toggle("trail", path.includes(entry));
-    if (entry.edge) entry.edge.setAttribute("stroke", path.includes(entry) ? "#8faec4" : "#34485b");
-  }
-  const panel = byId("detail");
-  panel.replaceChildren(element("h3", label(page)), element("small", page.status));
-  const source = element("a", "Open source ↗");
-  source.href = page.url;
-  source.target = "_blank";
-  source.rel = "noopener noreferrer";
-  panel.append(element("p", page.url), source);
-  if (page.matches?.length) {
-    panel.append(element("h4", "Matched passages"));
-    for (const word of page.matches) {
-      const expression = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu");
-      const text = expression.test(page.text) ? page.text : page.title;
-      const hit = expression.exec(text);
-      if (!hit) {
-        panel.append(element("p", word));
-        continue;
-      }
-      const start = hit.index;
-      const end = start + hit[0].length;
-      const excerpt = element("p", "");
-      excerpt.append(text.slice(Math.max(0, start - 90), start), element("mark", hit[0]), text.slice(end, end + 140));
-      panel.append(excerpt);
+let statsQueued = false;
+function refreshStats() {
+  if (statsQueued) return;
+  statsQueued = true;
+  requestAnimationFrame(() => {
+    statsQueued = false;
+    const fetched = [...pages.values()].filter(p => p.status === "Fetched").length;
+    const matched = [...pages.values()].filter(p => p.matches?.length).length;
+    const stats = [["Pages", fetched + "/" + pages.size], ["Entities", entities.size], ["Matches", matched],
+                   ["Links", graph.links.length]];
+    $("stats").replaceChildren(...stats.map(([label, value]) => {
+      const d = el("div"); d.append(el("b", value), el("span", label)); return d;
+    }));
+    $("entityBadge").hidden = !entities.size;
+    $("entityBadge").textContent = entities.size;
+    $("empty").hidden = graph.nodes.size > 0;
+    renderLegend();
+    if (!$("view-entities").hidden) renderEntities();
+    if (!$("view-sources").hidden) renderSources();
+    renderCrawlTickers();
+    if (graph.selected) inspect(graph.node(graph.selected), true);
+  });
+}
+
+// ---------------- crawl events ----------------
+function receive(event, origin) {
+  if (event.kind === "found") {
+    if (!pages.has(event.url)) {
+      pages.set(event.url, {url: event.url, parent: event.parent, status: "Queued", entities: new Set(),
+                            depth: event.parent ? (pages.get(event.parent)?.depth ?? 0) + 1 : 0});
+      const isRoot = !rootUrl;
+      if (isRoot) rootUrl = event.url;
+      graph.upsert(event.url, {type: isRoot ? "target" : "page", label: pageLabel({url: event.url}), status: "queued"},
+                   event.parent || origin);
     }
-  }
-  if (page.text) {
-    const full = element("details", "");
-    full.append(element("summary", "Read extracted text"), element("p", page.text));
-    panel.append(full);
-  }
-  panel.append(element("h4", "Discovery trail"));
-  const list = element("ol", "");
-  for (const step of path) {
-    const jump = element("button", label(step));
-    jump.onclick = () => { inspect(step.url); step.button.scrollIntoView({block:"nearest", inline:"nearest"}); };
-    const item = element("li", "");
-    item.append(jump);
-    list.append(item);
-  }
-  panel.append(list);
-}
-
-function discover(event) {
-  byId("empty").hidden = true;
-  const parent = nodes.get(event.parent);
-  const depth = parent ? parent.depth + 1 : 0;
-  const row = columns[depth] || 0;
-  columns[depth] = row + 1;
-  const x = 86 + depth * 175;
-  const y = 64 + row * 82;
-  const map = byId("map");
-  map.style.minWidth = (175 * columns.length) + "px";
-  map.style.minHeight = (82 * Math.max(...columns) + 64) + "px";
-  let edge;
-  if (parent) {
-    edge = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    edge.setAttribute("d", `M${parent.x} ${parent.y} C${x-85} ${parent.y},${x-85} ${y},${x} ${y}`);
-    edge.setAttribute("fill", "none");
-    edge.setAttribute("stroke", "#34485b");
-    byId("edges").append(edge);
-  }
-  const button = element("button", "");
-  button.className = "node";
-  button.style.left = x + "px";
-  button.style.top = y + "px";
-  button.title = event.url;
-  button.append(element("span", label(event)));
-  button.onclick = () => inspect(event.url);
-  map.append(button);
-  nodes.set(event.url, {...event, depth, x, y, edge, button, status:"Queued"});
-  if (!selected) inspect(event.url);
-}
-
-function visit(page) {
-  const spider = byId("spider");
-  spider.hidden = false;
-  spider.title = "Visiting " + page.url;
-  spider.style.left = page.x + "px";
-  spider.style.top = page.y + "px";
-  spider.getAnimations().forEach(animation => animation.cancel());
-  if (page.edge && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const length = page.edge.getTotalLength();
-    const frames = Array.from({length: 21}, (_, i) => {
-      const point = page.edge.getPointAtLength(length * i / 20);
-      return {left: point.x + "px", top: point.y + "px"};
-    });
-    spider.animate(frames, {duration: 720, easing: "ease-in-out"});
-  }
-  const viewport = byId("viewport");
-  if (page.x < viewport.scrollLeft + 32 || page.x > viewport.scrollLeft + viewport.clientWidth - 32 ||
-      page.y < viewport.scrollTop + 32 || page.y > viewport.scrollTop + viewport.clientHeight - 32) {
-    viewport.scrollTo(Math.max(0, page.x - viewport.clientWidth / 2),
-                      Math.max(0, page.y - viewport.clientHeight / 2));
-  }
-}
-
-function receive(event) {
-  if (event.kind === "found") discover(event);
-  if (event.kind === "page" || event.kind === "status") {
-    const page = nodes.get(event.url);
-    Object.assign(page, event);
-    if (event.status === "Fetching") visit(page);
-    if (event.kind === "page") {
-      page.status = "Fetched";
-      page.button.firstChild.textContent = label(page);
-      page.button.title = label(page) + " — " + page.url;
-      page.button.classList.toggle("match", Boolean(page.matches.length));
+    if (event.parent) graph.link(event.parent, event.url, "links_to");
+    else if (origin && origin !== event.url) graph.link(origin, event.url, "expanded_to");
+  } else if (event.kind === "status") {
+    const page = pages.get(event.url);
+    if (!page) return;
+    const node = graph.node(event.url);
+    if (event.status === "Fetching") {
+      for (const n of graph.nodes.values()) n.pulse = false;
+      node.pulse = true;
+      logEvent("Fetching " + event.url);
+    } else {
+      page.status = event.status;
+      node.pulse = false;
+      node.failed = !/Redirected/.test(event.status);
+      if (node.status === "queued") node.status = node.failed ? "failed" : "redirect";
+      logEvent(event.status + " — " + event.url);
     }
-    if (selected === page.url) inspect(selected);
+  } else if (event.kind === "page") {
+    const page = pages.get(event.url);
+    Object.assign(page, {title: event.title, text: event.text, matches: event.matches, metadata: event.metadata, status: "Fetched"});
+    graph.upsert(event.url, {label: pageLabel(page), status: "fetched", match: event.matches.length > 0, pulse: false});
+    logEvent("Read " + pageLabel(page) + (event.matches.length ? " · matched " + event.matches.join(", ") : ""));
+  } else if (event.kind === "entity") {
+    const id = entityId(event.type, event.value);
+    let entity = entities.get(id);
+    if (!entity) {
+      entity = {id, type: event.type, value: event.value, url: event.url, detail: event.detail, sources: [], firstSeen: event.source};
+      entities.set(id, entity);
+      logEvent("Found " + (TYPES[event.type]?.label || event.type).toLowerCase() + " " + event.value);
+    }
+    if (!entity.sources.includes(event.source)) entity.sources.push(event.source);
+    pages.get(event.source)?.entities.add(id);
+    graph.upsert(id, {type: event.type, label: event.value, sources: entity.sources.length}, event.source);
+    graph.link(event.source, id, event.type === "keyword" ? "matched" : "found_on");
+  } else if (event.kind === "error") {
+    throw new Error(event.message);
+  } else if (event.kind === "done") {
+    for (const n of graph.nodes.values()) n.pulse = false;
   }
-  const pages = [...nodes.values()];
-  byId("counts").textContent = pages.length + " discovered · " + pages.filter(p => p.matches?.length).length + " matches";
-  if (event.kind === "error") throw new Error(event.message);
-  if (event.kind === "done") byId("state").textContent = "Complete";
+  refreshStats();
 }
 
-document.querySelector("form").onsubmit = async event => {
-  event.preventDefault();
-  byId("start").disabled = true;
-  byId("spider").hidden = true;
-  byId("map").classList.add("crawling");
-  nodes.clear();
-  columns.length = 0;
-  selected = null;
-  byId("edges").replaceChildren();
-  document.querySelectorAll(".node").forEach(node => node.remove());
-  byId("map").removeAttribute("style");
-  byId("empty").hidden = true;
-  byId("counts").textContent = "0 discovered · 0 matches";
-  byId("detail").textContent = "Waiting for the first page…";
-  byId("state").textContent = "Crawling…";
+function setState(state, text) {
+  $("statusPill").className = "pill " + state;
+  $("state").textContent = text;
+}
+
+async function crawl(url, keywords, limit, origin = null) {
+  if (crawling) return;
+  crawling = true;
+  $("start").disabled = true;
+  if (!origin) {
+    pages.clear(); entities.clear(); rootUrl = null; graph.clear();
+    inspect(null);
+  }
+  setState("running", "Crawling");
+  let complete = false;
   try {
-    const response = await fetch("/crawl", {method:"POST", body:JSON.stringify({
-      url:byId("url").value, keywords:byId("keywords").value, limit:byId("limit").value
-    })});
-    if (!response.ok) throw new Error(response.statusText);
+    const response = await fetch("/crawl", {method: "POST", body: JSON.stringify({url, keywords, limit})});
+    if (response.status === 409) throw new Error("Another crawl is still running.");
+    if (!response.ok) throw new Error("The server rejected the crawl (" + response.status + "). Check the URL and page count.");
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let pending = "";
     while (true) {
@@ -174,57 +172,391 @@ document.querySelector("form").onsubmit = async event => {
       if (done) break;
       const lines = (pending + value).split("\n");
       pending = lines.pop();
-      for (const line of lines) receive(JSON.parse(line));
+      for (const line of lines) {
+        if (!line) continue;
+        const event = JSON.parse(line);
+        if (event.kind === "done") complete = true;
+        receive(event, origin);
+      }
     }
-    if (byId("state").textContent !== "Complete") throw new Error("Connection ended early");
+    if (!complete) throw new Error("The connection ended before the crawl finished.");
+    setState("done", "Complete");
+    logEvent(`Crawl complete · ${pages.size} pages · ${entities.size} entities`);
   } catch (error) {
-    byId("state").textContent = "Crawl failed";
-    byId("detail").textContent = error.message;
+    setState("failed", "Failed");
+    logEvent(error.message);
   } finally {
-    byId("map").classList.remove("crawling");
-    byId("start").disabled = false;
+    for (const n of graph.nodes.values()) n.pulse = false;
+    crawling = false;
+    $("start").disabled = false;
+    refreshStats();
   }
+}
+
+$("crawlForm").onsubmit = event => {
+  event.preventDefault();
+  showView("graph");
+  crawl($("url").value.trim(), $("keywords").value, $("limit").value);
 };
 
-fetch("/config").then(response => response.json()).then(config => {
-  byId("url").value = config.seed;
-  byId("keywords").value = config.keywords.join(", ");
-  byId("limit").value = config.limit;
-  byId("start").disabled = false;
-}).catch(() => { byId("state").textContent = "Could not load crawl settings"; });
-
-function showProfile(show) {
-  byId("crawlView").hidden = show;
-  byId("profileView").hidden = !show;
-  byId("profileTab").setAttribute("aria-pressed", String(show));
-  byId("crawlTab").setAttribute("aria-pressed", String(!show));
-  if (show) byId("handle").focus();
+// ---------------- inspector ----------------
+function section(title) { return el("h3", title); }
+function attrs(pairs) {
+  const dl = el("dl", null, "attrs");
+  for (const [k, v] of pairs) if (v !== undefined && v !== null && v !== "") dl.append(el("dt", k), el("dd", String(v)));
+  return dl;
 }
-byId("profileTab").onclick = () => showProfile(true);
-byId("crawlTab").onclick = () => showProfile(false);
-if (location.hash === "#username") showProfile(true);
+function jumpButton(id, text, note, type) {
+  const b = el("button");
+  if (type) b.append(dot(type));
+  b.append(el("span", text));
+  if (note) b.append(el("small", note));
+  b.onclick = () => { graph.select(id); graph.focusOn(id); };
+  return b;
+}
 
-byId("profileForm").onsubmit = async event => {
-  event.preventDefault();
-  const panel = byId("profileResult");
-  const username = byId("handle").value.trim();
-  panel.textContent = "Checking Instagram…";
-  byId("lookup").disabled = true;
+function inspect(node, refresh = false) {
+  const panel = $("inspector");
+  if (!node) {
+    panel.replaceChildren(el("p", "Select a node to see where it came from, what it connects to and the evidence behind it.\n\nDrag nodes to arrange them, scroll to zoom, and click legend items to hide types.", "placeholder"));
+    panel.firstChild.style.whiteSpace = "pre-line";
+    return;
+  }
+  const scroll = refresh ? panel.scrollTop : 0;
+  const isPage = node.type === "page" || node.type === "target";
+  const page = isPage ? pages.get(node.id) : null;
+  const entity = isPage ? null : entities.get(node.id);
+  const kind = el("div", null, "kind");
+  kind.append(dot(node.type), (TYPES[node.type]?.label || node.type) + (node.type === "target" ? " · crawl root" : ""));
+  const parts = [kind, el("h2", isPage ? pageLabel(page) : entity.value)];
+  if (isPage) parts.push(el("div", page.url, "sub"));
+  else if (entity.url) parts.push(el("div", entity.url, "sub"));
+
+  const actions = el("div", null, "actions");
+  const target = isPage ? page.url : entity.type === "domain" ? entity.url : null;
+  if (target) {
+    const expand = el("button", "⤢ Expand", "go");
+    expand.title = "Crawl from here and merge the results into the graph";
+    expand.disabled = crawling;
+    expand.onclick = () => crawl(target, $("keywords").value, Math.min(10, Number($("limit").value) || 10), node.id);
+    actions.append(expand);
+  }
+  const source = isPage ? page.url : entity.url;
+  if (safeHref(source)) actions.append(link("Open source ↗", source));
+  if (node.type === "ticker") {
+    const quote = el("button", "Load market data", "go");
+    quote.onclick = () => loadTickerInto(entity.value, panel, quote);
+    actions.append(quote);
+  }
+  parts.push(actions);
+
+  if (isPage) {
+    parts.push(section("Attributes"), attrs([
+      ["status", page.status], ["depth", page.depth], ["words", page.text ? page.text.split(/\s+/).length : null],
+      ["entities", page.entities.size || null], ["matches", page.matches?.join(", ")],
+      ["description", page.metadata?.["og:description"] || page.metadata?.description],
+    ]));
+    if (page.matches?.length && page.text) {
+      parts.push(section("Matched passages"));
+      for (const word of page.matches) {
+        const at = page.text.toLowerCase().indexOf(word.toLowerCase());
+        if (at < 0) continue;
+        const p = el("p", null, "passage");
+        p.append(page.text.slice(Math.max(0, at - 110), at), el("mark", page.text.slice(at, at + word.length)),
+                 page.text.slice(at + word.length, at + word.length + 160));
+        parts.push(p);
+      }
+    }
+    const trail = [];
+    for (let step = page; step; step = pages.get(step.parent)) trail.unshift(step);
+    if (trail.length > 1) {
+      parts.push(section("Discovery trail"));
+      const ol = el("ol", null, "trail");
+      for (const step of trail) {
+        const li = el("li"); const b = el("button", pageLabel(step));
+        b.onclick = () => { graph.select(step.url); graph.focusOn(step.url); };
+        li.append(b); ol.append(li);
+      }
+      parts.push(ol);
+    }
+  } else {
+    const n = entity.sources.length;
+    const conf = el("div", null, "confidence");
+    const row = el("div"); row.append(el("span", "Confidence"), el("b", n >= 3 ? `Confirmed · ${n} sources` : n === 2 ? "Corroborated · 2 sources" : "Single source"));
+    const meter = el("div", null, "meter"); const fill = el("i"); fill.style.width = Math.min(100, n * 34) + "%"; meter.append(fill);
+    conf.append(row, meter);
+    parts.push(conf, section(`Provenance (${n})`));
+    const prov = el("div", null, "prov");
+    for (const url of entity.sources.slice(0, 30)) {
+      const p = pages.get(url);
+      prov.append(jumpButton(url, p ? pageLabel(p) : url, "depth " + (p?.depth ?? "?"), p?.url === rootUrl ? "target" : "page"));
+    }
+    parts.push(prov, section("Attributes"), attrs([
+      ["type", TYPES[entity.type]?.label], ["value", entity.value], ["detail", entity.detail],
+      ["first seen", entity.firstSeen],
+    ]));
+  }
+
+  const near = graph.neighbors(node.id);
+  if (near.length) {
+    parts.push(section(`Connected to (${near.length})`));
+    const list = el("div", null, "nlist");
+    for (const {node: other, relation} of near.slice(0, 80)) list.append(jumpButton(other.id, other.label || other.id, relation, other.type));
+    parts.push(list);
+  }
+  if (page?.text) {
+    const details = el("details"); details.append(el("summary", "Extracted text"), el("p", page.text));
+    parts.push(details);
+  }
+  const keepOpen = refresh && panel.querySelector("details")?.open;
+  const market = refresh ? panel.querySelector(".card") : null;
+  panel.replaceChildren(...parts);
+  if (market && node.type === "ticker") panel.append(market);
+  if (keepOpen) panel.querySelector("details").open = true;
+  panel.scrollTop = scroll;
+}
+
+$("zoomIn").onclick = () => graph.zoomAt(1.3);
+$("zoomOut").onclick = () => graph.zoomAt(1 / 1.3);
+$("recenter").onclick = () => graph.recenter();
+
+function exportData() {
+  return {
+    root: rootUrl,
+    exported: new Date().toISOString(),
+    pages: [...pages.values()].map(p => ({url: p.url, parent: p.parent, depth: p.depth, status: p.status, title: p.title,
+                                          matches: p.matches, entities: [...p.entities]})),
+    entities: [...entities.values()],
+  };
+}
+$("exportGraph").onclick = () => download("orbit-graph.json", "application/json", JSON.stringify(exportData(), null, 2));
+$("exportJson").onclick = () => download("orbit-entities.json", "application/json", JSON.stringify(filteredEntities(), null, 2));
+$("exportCsv").onclick = () => {
+  const quote = v => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const rows = [["type", "value", "detail", "url", "sources", "first_seen"]].concat(
+    filteredEntities().map(e => [e.type, e.value, e.detail, e.url, e.sources.length, e.firstSeen]));
+  download("orbit-entities.csv", "text/csv", rows.map(r => r.map(quote).join(",")).join("\n"));
+};
+
+// ---------------- views ----------------
+function showView(name) {
+  for (const button of document.querySelectorAll(".rail button[data-view]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.view === name));
+  }
+  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + name;
+  if (name === "entities") renderEntities();
+  if (name === "sources") renderSources();
+  if (name === "lookup") $("handle").focus();
+  if (name === "markets" && !lastMarket.length) loadMarkets();
+}
+for (const button of document.querySelectorAll(".rail button[data-view]")) button.onclick = () => showView(button.dataset.view);
+
+function filteredEntities() {
+  const query = $("entitySearch").value.trim().toLowerCase();
+  return [...entities.values()].filter(e => (!typeFilter.size || typeFilter.has(e.type)) &&
+    (!query || (e.value + " " + (e.detail || "") + " " + e.sources.join(" ")).toLowerCase().includes(query)));
+}
+function emptyRow(columns, text) {
+  const tr = el("tr", null, "empty-row"); const td = el("td", text); td.colSpan = columns; tr.append(td); return tr;
+}
+function openInGraph(id) { showView("graph"); graph.select(id); graph.focusOn(id); }
+
+function renderEntities() {
+  const counts = {};
+  for (const e of entities.values()) counts[e.type] = (counts[e.type] || 0) + 1;
+  $("typeChips").replaceChildren(...Object.keys(counts).map(type => {
+    const b = el("button"); b.append(dot(type), `${TYPES[type]?.label || type} ${counts[type]}`);
+    b.setAttribute("aria-pressed", String(typeFilter.has(type)));
+    b.onclick = () => { typeFilter.has(type) ? typeFilter.delete(type) : typeFilter.add(type); renderEntities(); };
+    return b;
+  }));
+  const rows = filteredEntities().sort((a, b) => b.sources.length - a.sources.length || a.type.localeCompare(b.type));
+  $("entityRows").replaceChildren(...(rows.length ? rows.slice(0, 2000).map(e => {
+    const tr = el("tr");
+    const type = el("span", null, "tag"); type.append(dot(e.type), TYPES[e.type]?.label || e.type);
+    const tdType = el("td"); tdType.append(type);
+    tr.append(tdType, el("td", e.value), el("td", e.detail || ""), el("td", e.sources.length, "num"), el("td", e.firstSeen));
+    tr.title = e.value;
+    tr.onclick = () => openInGraph(e.id);
+    return tr;
+  }) : [emptyRow(5, entities.size ? "No entities match the filter." : "Launch a crawl to collect entities.")]));
+}
+
+function renderSources() {
+  const list = [...pages.values()];
+  $("sourceSummary").textContent = list.length ? `${list.filter(p => p.status === "Fetched").length} fetched of ${list.length} discovered` : "";
+  $("sourceRows").replaceChildren(...(list.length ? list.map(p => {
+    const tr = el("tr");
+    const status = el("td", p.status); status.className = p.status === "Fetched" ? "up" : p.status === "Queued" ? "muted" : "down";
+    tr.append(status, el("td", p.title || "—"), el("td", p.url), el("td", p.depth, "num"), el("td", p.entities.size, "num"),
+              el("td", p.matches?.join(", ") || ""));
+    tr.title = p.url;
+    tr.onclick = () => openInGraph(p.url);
+    return tr;
+  }) : [emptyRow(6, "Launch a crawl to see the pages it reads.")]));
+}
+$("entitySearch").oninput = renderEntities;
+
+// ---------------- markets ----------------
+function fmt(n, digits = 2) { return n === null || n === undefined ? "—" : Number(n).toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits}); }
+function compact(n) { return n === null || n === undefined ? "—" : Intl.NumberFormat(undefined, {notation: "compact", maximumFractionDigits: 1}).format(n); }
+
+function sparkline(closes, vwap) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 300 84"); svg.setAttribute("preserveAspectRatio", "none"); svg.classList.add("spark");
+  if (!closes || closes.length < 2) return svg;
+  const values = vwap ? closes.concat([vwap]) : closes;
+  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+  const y = v => 78 - (v - lo) / span * 72;
+  const pts = closes.map((c, i) => `${(i / (closes.length - 1) * 300).toFixed(1)},${y(c).toFixed(1)}`);
+  const up = closes.at(-1) >= closes[0];
+  const color = up ? "#4ade80" : "#f87171";
+  const area = document.createElementNS(ns, "path");
+  area.setAttribute("d", `M0,84 L${pts.join(" L")} L300,84 Z`); area.setAttribute("fill", up ? "rgba(74,222,128,.1)" : "rgba(248,113,113,.1)");
+  const line = document.createElementNS(ns, "polyline");
+  line.setAttribute("points", pts.join(" ")); line.setAttribute("fill", "none"); line.setAttribute("stroke", color);
+  line.setAttribute("stroke-width", "1.6"); line.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.append(area, line);
+  if (vwap) {
+    const v = document.createElementNS(ns, "line");
+    v.setAttribute("x1", 0); v.setAttribute("x2", 300); v.setAttribute("y1", y(vwap)); v.setAttribute("y2", y(vwap));
+    v.setAttribute("stroke", "#7a8797"); v.setAttribute("stroke-dasharray", "4 4"); v.setAttribute("vector-effect", "non-scaling-stroke");
+    const t = document.createElementNS(ns, "title"); t.textContent = "VWAP " + fmt(vwap); v.append(t);
+    svg.append(v);
+  }
+  return svg;
+}
+
+function quoteCard(record) {
+  const card = el("article", null, "card");
+  const q = record.quote;
+  const head = el("div", null, "quote-head");
+  const name = el("div"); name.append(el("h2", record.symbol), el("small", q?.name || q?.exchange || ""));
+  head.append(name);
+  if (q) {
+    const up = (q.change_pct ?? 0) >= 0;
+    const price = el("div", fmt(q.price), "price");
+    price.append(el("small", (up ? "▲ +" : "▼ ") + fmt(q.change_pct) + "%", up ? "up" : "down"));
+    head.append(price);
+    card.append(head, sparkline(q.closes, q.vwap));
+    const stats = el("div", null, "qstats");
+    for (const [label, value] of [["Day range", `${fmt(q.day_low)} – ${fmt(q.day_high)}`], ["Volume", compact(q.volume)],
+                                  ["VWAP", fmt(q.vwap)], ["EMA 9 / 21", `${fmt(q.ema_fast)} / ${fmt(q.ema_slow)}`],
+                                  ["Prev close", fmt(q.previous_close)], ["Last bar", q.last_bar ? new Date(q.last_bar).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "—"]]) {
+      const d = el("div"); d.append(el("span", label), el("b", value)); stats.append(d);
+    }
+    card.append(stats);
+    const rsi = el("div", null, "rsi");
+    const top = el("div");
+    top.append(`RSI 14 · ${q.rsi === null ? "—" : fmt(q.rsi, 1)}  `);
+    if (q.trend) top.append(el("span", "trend " + q.trend, "chip " + (q.trend === "up" ? "up" : "down")));
+    const bar = el("div", null, "bar");
+    if (q.rsi !== null) { const mark = el("i"); mark.style.left = q.rsi + "%"; bar.append(mark); }
+    rsi.append(top, bar);
+    card.append(rsi);
+  } else card.append(head);
+  if (record.news?.length) {
+    const list = el("ul", null, "news");
+    for (const item of record.news.slice(0, 5)) {
+      const li = el("li"); const mood = el("i", null, item.score > 0 ? "pos" : item.score < 0 ? "neg" : "");
+      mood.title = "Headline score " + item.score;
+      li.append(mood, link(item.title, item.link)); list.append(li);
+    }
+    card.append(list);
+  }
+  if (record.errors?.length) card.append(el("div", record.errors.join(" · "), "errors"));
+  return card;
+}
+
+async function fetchMarket(symbols) {
+  const response = await fetch("/market", {method: "POST", body: JSON.stringify({symbols})});
+  if (!response.ok) throw new Error(response.status === 400 ? "Enter one to eight ticker symbols, e.g. AAPL, NVDA." : "Market data unavailable (" + response.status + ").");
+  return response.json();
+}
+
+async function loadMarkets() {
+  const symbols = $("symbols").value.split(/[\s,]+/).filter(Boolean);
+  $("loadMarket").disabled = true;
+  $("marketState").textContent = "Loading " + symbols.length + " symbols…";
+  if (!lastMarket.length) $("marketCards").replaceChildren(...symbols.slice(0, 8).map(symbol => {
+    const card = el("article", null, "card loading"); card.append(el("h2", symbol.toUpperCase()), el("p", "Fetching quote and headlines…", "muted"));
+    return card;
+  }));
   try {
-    const response = await fetch("/profile", {method:"POST", body:JSON.stringify({username})});
+    lastMarket = await fetchMarket(symbols);
+    $("marketCards").replaceChildren(...lastMarket.map(quoteCard));
+    $("marketState").textContent = "Updated " + new Date().toLocaleTimeString();
+  } catch (error) {
+    $("marketState").textContent = error.message;
+  } finally {
+    $("loadMarket").disabled = false;
+  }
+}
+$("marketForm").onsubmit = event => { event.preventDefault(); loadMarkets(); };
+let refreshTimer = null;
+$("autoRefresh").onchange = event => {
+  clearInterval(refreshTimer);
+  if (event.target.checked) refreshTimer = setInterval(() => { if (!$("view-markets").hidden) loadMarkets(); }, 60000);
+};
+
+function renderCrawlTickers() {
+  const tickers = [...entities.values()].filter(e => e.type === "ticker");
+  const box = $("crawlTickers");
+  box.hidden = !tickers.length;
+  if (!tickers.length) return;
+  box.replaceChildren(el("span", "FOUND IN CRAWL"), ...tickers.map(t => {
+    const b = el("button", "$" + t.value);
+    b.onclick = () => {
+      const current = $("symbols").value.split(/[\s,]+/).filter(Boolean);
+      if (!current.includes(t.value)) $("symbols").value = current.concat(t.value).slice(-8).join(", ");
+      loadMarkets();
+    };
+    return b;
+  }));
+}
+
+async function loadTickerInto(symbol, panel, button) {
+  button.disabled = true; button.textContent = "Loading…";
+  try {
+    const [record] = await fetchMarket([symbol]);
+    panel.querySelector(".card")?.remove();
+    panel.append(quoteCard(record));
+    button.textContent = "Reload market data";
+  } catch (error) {
+    button.textContent = error.message;
+  } finally { button.disabled = false; }
+}
+
+// ---------------- username lookup ----------------
+$("profileForm").onsubmit = async event => {
+  event.preventDefault();
+  const panel = $("profileResult");
+  panel.hidden = false;
+  panel.textContent = "Checking Instagram…";
+  $("lookup").disabled = true;
+  try {
+    const response = await fetch("/profile", {method: "POST", body: JSON.stringify({username: $("handle").value.trim()})});
     if (!response.ok) throw new Error("Lookup failed (" + response.status + ").");
     const profile = await response.json();
-    const link = element("a", "Open @" + profile.handle + " on Instagram ↗");
-    link.href = profile.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    panel.replaceChildren(element("h2", profile.title || "@" + profile.handle),
-      element("p", profile.status));
-    if (profile.description) panel.append(element("p", profile.description));
-    panel.append(link);
+    panel.replaceChildren(el("h2", profile.title || "@" + profile.handle), el("p", profile.status, "muted"));
+    if (profile.description) panel.append(el("p", profile.description));
+    panel.append(link("Open @" + profile.handle + " on Instagram ↗", profile.url));
   } catch (error) {
     panel.textContent = error.message;
   } finally {
-    byId("lookup").disabled = false;
+    $("lookup").disabled = false;
   }
 };
+
+// ---------------- boot ----------------
+setInterval(() => { $("clock").textContent = "UTC " + new Date().toISOString().slice(11, 19); }, 1000);
+inspect(null);
+refreshStats();
+if (location.hash === "#username") showView("lookup");
+fetch("/config").then(r => r.json()).then(config => {
+  $("url").value = config.seed;
+  $("keywords").value = config.keywords.join(", ");
+  $("limit").value = config.limit;
+  $("start").disabled = false;
+}).catch(() => logEvent("Could not load crawl settings"));
