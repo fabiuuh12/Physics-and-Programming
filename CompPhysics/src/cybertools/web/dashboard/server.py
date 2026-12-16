@@ -105,7 +105,9 @@ def serve(crawl, seed, limit, keywords):
             assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                       "/graph.js": ("graph.js", "text/javascript"), "/spider.js": ("spider.js", "text/javascript"),
                       "/reader.js": ("reader.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
-            if self.path in assets:
+            if self.path == "/inter.ttf":
+                self.send_data("font/ttf", (Path(__file__).resolve().parents[4] / "resources/fonts/Inter-Regular.ttf").read_bytes())
+            elif self.path in assets:
                 name, mime = assets[self.path]
                 self.send_data(mime, (ASSETS / name).read_bytes())
             elif self.path == "/config":

@@ -32,6 +32,7 @@
       <button id="start" class="primary" disabled>Launch crawl</button>
     </form>
     <div class="status"><span id="statusPill" class="pill idle"><i class="dot"></i><span id="state">Idle</span></span><time id="clock">UTC --:--:--</time></div>
+    <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
   </header>
 
   <main>
@@ -39,6 +40,7 @@
       <div class="stage">
         <canvas id="graph" aria-label="Entity graph. Select a node to inspect it."></canvas>
         <div class="hud stats" id="stats"></div>
+        <ol class="hud feed" id="feed" aria-label="Recent activity"></ol>
         <div class="hud controls">
           <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
           <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
@@ -47,7 +49,15 @@
         </div>
         <div class="hud legend" id="legend" aria-label="Entity types (click to hide or show)"></div>
         <div class="empty" id="empty">
-          <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="7"/><circle cx="60" cy="60" r="26"/><circle cx="60" cy="60" r="50"/><circle cx="86" cy="60" r="3.5" class="sat"/></svg>
+          <svg viewBox="0 0 160 160" aria-hidden="true">
+            <defs><radialGradient id="core"><stop offset="0" stop-color="#dcfce7"/><stop offset=".4" stop-color="#4ade80"/><stop offset="1" stop-color="#14532d"/></radialGradient></defs>
+            <circle class="ring r1" cx="80" cy="80" r="30"/><circle class="ring r2" cx="80" cy="80" r="52"/><circle class="ring r3" cx="80" cy="80" r="74"/>
+            <circle class="core" cx="80" cy="80" r="9" fill="url(#core)"/>
+            <g class="orbit o1"><circle cx="110" cy="80" r="3.5" fill="#60a5fa"/></g>
+            <g class="orbit o2"><circle cx="80" cy="28" r="3" fill="#f472b6"/></g>
+            <g class="orbit o3"><circle cx="6" cy="80" r="4" fill="#facc15"/></g>
+          </svg>
+          <h2 class="hero">Map anything a website reveals.</h2>
           <p>Enter a target URL and launch a crawl.</p>
           <small>Pages, emails, domains, social accounts, tickers, documents and IPs appear here as they are found.</small>
         </div>

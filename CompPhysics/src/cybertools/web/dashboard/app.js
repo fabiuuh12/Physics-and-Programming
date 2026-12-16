@@ -6,6 +6,7 @@ let rootUrl = null;
 const fetchOrder = [];   // fetched page URLs, in crawl order
 let crawling = false;
 let lastMarket = [];
+let previousMarket = [];
 const typeFilter = new Set();
 
 function el(tag, text, className) {
@@ -70,6 +71,62 @@ function renderLegend() {
   }
 }
 
+// Stat tiles count up to their new values.
+const shown = {};
+function renderStats(stats) {
+  const box = $("stats");
+  if (box.children.length !== stats.length) {
+    box.replaceChildren(...stats.map(([label]) => { const d = el("div"); d.append(el("b", "0"), el("span", label)); return d; }));
+  }
+  stats.forEach(([label, value, suffix = ""], i) => {
+    const b = box.children[i].firstChild;
+    const from = shown[label] ?? 0;
+    if (from === value && b.dataset.suffix === suffix) return;
+    shown[label] = value; b.dataset.suffix = suffix;
+    if (value > from) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / 450);
+      b.textContent = Math.round(from + (value - from) * (1 - (1 - t) ** 3)) + suffix;
+      if (t < 1 && shown[label] === value) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+// Activity feed: entity bursts for one page are grouped into one line.
+const feedPending = new Map();
+let feedTimer = null;
+function feed(text, color, strong) {
+  const li = el("li");
+  li.style.setProperty("--c", color);
+  const span = el("span");
+  if (strong) span.append(el("b", strong), " ");
+  span.append(text);
+  li.append(el("i"), span);
+  const list = $("feed");
+  list.prepend(li);
+  while (list.children.length > 6) list.lastChild.remove();
+}
+function feedEntity(type, source) {
+  const key = source;
+  const group = feedPending.get(key) || {};
+  group[type] = (group[type] || 0) + 1;
+  feedPending.set(key, group);
+  clearTimeout(feedTimer);
+  feedTimer = setTimeout(() => {
+    for (const [url, counts] of feedPending) {
+      const total = Object.values(counts).reduce((a, b) => a + b, 0);
+      const top = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const page = pages.get(url);
+      feed(top.slice(0, 3).map(([t, n]) => `${n} ${(TYPES[t]?.label || t).toLowerCase()}`).join(" · ") + " on " + (page ? pageLabel(page) : url),
+           TYPES[top[0][0]]?.color || "#4ade80", "+" + total);
+    }
+    feedPending.clear();
+  }, 140);
+}
+
+let crawlLimit = 0;
 let statsQueued = false;
 function refreshStats() {
   if (statsQueued) return;
@@ -78,11 +135,9 @@ function refreshStats() {
     statsQueued = false;
     const fetched = [...pages.values()].filter(p => p.status === "Fetched").length;
     const matched = [...pages.values()].filter(p => p.matches?.length).length;
-    const stats = [["Pages", fetched + "/" + pages.size], ["Entities", entities.size], ["Matches", matched],
-                   ["Links", graph.links.length]];
-    $("stats").replaceChildren(...stats.map(([label, value]) => {
-      const d = el("div"); d.append(el("b", value), el("span", label)); return d;
-    }));
+    renderStats([["Pages", fetched, "/" + pages.size], ["Entities", entities.size], ["Matches", matched],
+                 ["Links", graph.links.length]]);
+    $("progressBar").style.width = (crawlLimit ? Math.min(100, fetched / crawlLimit * 100) : 0) + "%";
     $("entityBadge").hidden = !entities.size;
     $("entityBadge").textContent = entities.size;
     $("empty").hidden = graph.nodes.size > 0;
@@ -116,6 +171,7 @@ function receive(event, origin) {
       node.pulse = true;
       graph.crawlTo(event.url);
       logEvent("Fetching " + event.url);
+      feed(new URL(event.url).pathname || "/", "#4ade80", "Fetching");
     } else {
       page.status = event.status;
       node.pulse = false;
@@ -131,6 +187,7 @@ function receive(event, origin) {
     // Entities for this page arrive right after it, so let them land before the reader starts.
     setTimeout(() => reader.pageFetched(event.url), 50);
     logEvent("Read " + pageLabel(page) + (event.matches.length ? " · matched " + event.matches.join(", ") : ""));
+    if (event.matches.length) feed(pageLabel(page), "#4ade80", "Match · " + event.matches.join(", "));
   } else if (event.kind === "entity") {
     const id = entityId(event.type, event.value);
     let entity = entities.get(id);
@@ -138,6 +195,7 @@ function receive(event, origin) {
       entity = {id, type: event.type, value: event.value, url: event.url, detail: event.detail, sources: [], firstSeen: event.source};
       entities.set(id, entity);
       logEvent("Found " + (TYPES[event.type]?.label || event.type).toLowerCase() + " " + event.value);
+      if (event.type !== "keyword") feedEntity(event.type, event.source);
     }
     if (!entity.sources.includes(event.source)) entity.sources.push(event.source);
     pages.get(event.source)?.entities.add(id);
@@ -154,13 +212,17 @@ function receive(event, origin) {
 function setState(state, text) {
   $("statusPill").className = "pill " + state;
   $("state").textContent = text;
+  graph.crawling = state === "running";
+  document.body.classList.toggle("crawling", graph.crawling);
 }
 
 async function crawl(url, keywords, limit, origin = null) {
   if (crawling) return;
   crawling = true;
   $("start").disabled = true;
+  crawlLimit = (origin ? crawlLimit : 0) + Number(limit);
   if (!origin) {
+    $("feed").replaceChildren();
     pages.clear(); entities.clear(); rootUrl = null; graph.clear();
     fetchOrder.length = 0; reader.reset();
     inspect(null);
@@ -187,6 +249,7 @@ async function crawl(url, keywords, limit, origin = null) {
     }
     if (!complete) throw new Error("The connection ended before the crawl finished.");
     setState("done", "Complete");
+    feed(`${pages.size} pages · ${entities.size} entities`, "#facc15", "Crawl complete");
     logEvent(`Crawl complete · ${pages.size} pages · ${entities.size} entities`);
   } catch (error) {
     setState("failed", "Failed");
@@ -229,6 +292,8 @@ function inspect(node, refresh = false) {
     return;
   }
   const scroll = refresh ? panel.scrollTop : 0;
+  if (!refresh) { panel.classList.remove("enter"); void panel.offsetWidth; panel.classList.add("enter"); }
+  else panel.classList.remove("enter");
   const isPage = node.type === "page" || node.type === "target";
   const page = isPage ? pages.get(node.id) : null;
   const entity = isPage ? null : entities.get(node.id);
@@ -383,11 +448,16 @@ function renderEntities() {
     return b;
   }));
   const rows = filteredEntities().sort((a, b) => b.sources.length - a.sources.length || a.type.localeCompare(b.type));
+  const most = Math.max(1, ...rows.map(e => e.sources.length));
   $("entityRows").replaceChildren(...(rows.length ? rows.slice(0, 2000).map(e => {
     const tr = el("tr");
-    const type = el("span", null, "tag"); type.append(dot(e.type), TYPES[e.type]?.label || e.type);
+    tr.style.setProperty("--c", TYPES[e.type]?.color || "#888");
+    const type = el("span", null, "tag pill"); type.append(dot(e.type), TYPES[e.type]?.label || e.type);
     const tdType = el("td"); tdType.append(type);
-    tr.append(tdType, el("td", e.value), el("td", e.detail || ""), el("td", e.sources.length, "num"), el("td", e.firstSeen));
+    const count = el("td", null, "num");
+    const bar = el("span", null, "srcbar"); const fill = el("i"); fill.style.width = (e.sources.length / most * 100) + "%"; bar.append(fill);
+    const wrap = el("span", null, "srcwrap"); wrap.append(bar, el("b", e.sources.length)); count.append(wrap);
+    tr.append(tdType, el("td", e.value, "value"), el("td", e.detail || ""), count, el("td", e.firstSeen, "muted"));
     tr.title = e.value;
     tr.onclick = () => openInGraph(e.id);
     return tr;
@@ -429,6 +499,7 @@ function sparkline(closes, vwap) {
   const line = document.createElementNS(ns, "polyline");
   line.setAttribute("points", pts.join(" ")); line.setAttribute("fill", "none"); line.setAttribute("stroke", color);
   line.setAttribute("stroke-width", "1.6"); line.setAttribute("vector-effect", "non-scaling-stroke");
+  line.style.color = color;
   svg.append(area, line);
   if (vwap) {
     const v = document.createElementNS(ns, "line");
@@ -443,12 +514,15 @@ function sparkline(closes, vwap) {
 function quoteCard(record) {
   const card = el("article", null, "card");
   const q = record.quote;
+  if (q?.trend) card.classList.add("trend-" + q.trend);
   const head = el("div", null, "quote-head");
   const name = el("div"); name.append(el("h2", record.symbol), el("small", q?.name || q?.exchange || ""));
   head.append(name);
   if (q) {
     const up = (q.change_pct ?? 0) >= 0;
     const price = el("div", fmt(q.price), "price");
+    const before = previousMarket.find(r => r.symbol === record.symbol)?.quote?.price;
+    if (before && before !== q.price) price.classList.add(q.price > before ? "flash-up" : "flash-down");
     price.append(el("small", (up ? "▲ +" : "▼ ") + fmt(q.change_pct) + "%", up ? "up" : "down"));
     head.append(price);
     card.append(head, sparkline(q.closes, q.vwap));
@@ -496,6 +570,7 @@ async function loadMarkets() {
     return card;
   }));
   try {
+    previousMarket = lastMarket;
     lastMarket = await fetchMarket(symbols);
     $("marketCards").replaceChildren(...lastMarket.map(quoteCard));
     $("marketState").textContent = "Updated " + new Date().toLocaleTimeString();
