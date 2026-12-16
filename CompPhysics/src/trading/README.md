@@ -17,7 +17,7 @@ Each line of output is a JSON snapshot for one symbol:
 | `quote` | Price, change from the previous close, day high and low, volume, VWAP, 9/21-bar EMAs, `trend` (`up`/`down`) and 14-bar RSI from today's intraday bars |
 | `news` | Recent Yahoo Finance headlines with a crude word-list `score` from -1 (negative) to 1 (positive) |
 | `news_score` | Average headline score |
-| `mentions` | With `--site`: whole-word or `$cashtag` mentions found on crawled pages, with snippets and scores |
+| `mentions` | With `--site`: mentions of the ticker (exact case, optional `$`) or the company name (any case, e.g. *Nvidia* for NVDA) on crawled pages, with snippets and scores |
 | `errors` | Any source that failed for this snapshot |
 
 Options:

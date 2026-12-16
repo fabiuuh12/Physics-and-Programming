@@ -69,9 +69,19 @@ def test_crawl_mentions_uses_supplied_crawler():
         calls.append((seed, limit, keywords))
         yield {"url": seed, "title": "", "text": "TSLA drops after recall"}
 
-    found = scout.crawl_mentions(["https://news.example"], ["TSLA"], 5, crawl=fake_crawl)
-    assert calls == [("https://news.example", 5, ["TSLA"])]
+    found = scout.crawl_mentions(["https://news.example"], ["TSLA"], 5, {"TSLA": ["Tesla"]}, crawl=fake_crawl)
+    assert calls == [("https://news.example", 5, ["TSLA", "Tesla"])]
     assert found["TSLA"]["count"] == 1 and found["TSLA"]["score"] == -1.0
+
+
+def test_company_names_count_as_mentions_in_any_case():
+    assert scout.company_alias("NVIDIA Corporation") == "NVIDIA"
+    assert scout.company_alias("Tesla, Inc.") == "Tesla"
+    assert scout.company_alias("Alphabet Inc. Class A") == "Alphabet"
+    assert scout.company_alias(None) is None
+    pages = [{"url": "https://a", "title": "", "text": "Nvidia shares surge. NVIDIA again; nvidiax no."}]
+    found = scout.find_mentions(pages, ["NVDA"], {"NVDA": ["NVIDIA"]})
+    assert found["NVDA"]["count"] == 2 and found["NVDA"]["terms"] == ["NVDA", "NVIDIA"]
 
 
 def test_crawler_module_loads():

@@ -14,7 +14,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, Requ
 from urllib.robotparser import RobotFileParser
 
 AGENT = "CompPhysicsCrawler"
-BYTE_LIMIT = 2_000_000
+BYTE_LIMIT = 5_000_000
 
 
 class ManualRedirect(HTTPRedirectHandler):
@@ -30,6 +30,7 @@ class Page(HTMLParser):
         self.title = []
         self.hidden = None
         self.in_title = False
+        self.svg_depth = 0
         self.base = None
         self.metadata = {}
 
@@ -44,7 +45,9 @@ class Page(HTMLParser):
                 self.metadata[key] = attributes.get("content") or ""
         if tag in {"script", "style", "noscript", "template"}:
             self.hidden = tag
-        elif tag == "title":
+        elif tag == "svg":
+            self.svg_depth += 1
+        elif tag == "title" and not self.svg_depth:
             self.in_title = True
         elif tag == "base" and self.base is None:
             self.base = href
@@ -54,6 +57,8 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == self.hidden:
             self.hidden = None
+        if tag == "svg" and self.svg_depth:
+            self.svg_depth -= 1
         if tag == "title":
             self.in_title = False
 

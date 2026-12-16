@@ -129,6 +129,7 @@ def parse_chart(payload):
         "last_bar": datetime.fromtimestamp(rows[-1][0], timezone.utc).isoformat() if rows else None,
         "exchange": meta.get("fullExchangeName") or meta.get("exchangeName"),
         "currency": meta.get("currency"),
+        "name": meta.get("longName") or meta.get("shortName"),
     }
 
 
@@ -178,13 +179,32 @@ def load_crawler():
     return module.crawl
 
 
-def find_mentions(pages, symbols, window=160):
-    """Count whole-word or $cashtag mentions of each symbol and keep short snippets."""
-    found = {s: {"count": 0, "pages": [], "score": 0.0} for s in symbols}
+LEGAL_SUFFIX = re.compile(
+    r"[,\s]+(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|ag|sa|nv|se|holdings?|group|"
+    r"class [a-c]|common stock|ordinary shares)\.?$", re.IGNORECASE)
+
+
+def company_alias(name):
+    """Turn 'NVIDIA Corporation' or 'Tesla, Inc.' into the name articles use ('NVIDIA', 'Tesla')."""
+    if not name:
+        return None
+    previous = None
+    name = name.strip()
+    while name != previous:
+        previous, name = name, LEGAL_SUFFIX.sub("", name).strip(" ,.&")
+    return name if len(name) >= 3 else None
+
+
+def find_mentions(pages, symbols, aliases=None, window=160):
+    """Count $cashtag/ticker mentions (exact case) and company-name mentions (any case), with snippets."""
+    aliases = aliases or {}
+    found = {s: {"count": 0, "pages": [], "score": 0.0, "terms": [s] + list(aliases.get(s, []))} for s in symbols}
     for page in pages:
         text = page["title"] + " " + page["text"]
         for symbol in symbols:
-            pattern = re.compile(rf"(?<![A-Za-z0-9])\$?{re.escape(symbol)}(?![A-Za-z0-9])")
+            ticker = rf"\$?{re.escape(symbol)}"
+            names = "".join(f"|(?i:{re.escape(a)})" for a in aliases.get(symbol, []))
+            pattern = re.compile(rf"(?<![A-Za-z0-9])(?:{ticker}{names})(?![A-Za-z0-9])")
             hits = list(pattern.finditer(text))
             if not hits:
                 continue
@@ -199,20 +219,21 @@ def find_mentions(pages, symbols, window=160):
     return found
 
 
-def crawl_mentions(sites, symbols, limit, crawl=None):
+def crawl_mentions(sites, symbols, limit, aliases=None, crawl=None):
     crawl = crawl or load_crawler()
+    keywords = list(symbols) + [a for names in (aliases or {}).values() for a in names]
     pages = []
     for site in sites:
         try:
-            pages.extend(crawl(site, limit, list(symbols)))
+            pages.extend(crawl(site, limit, keywords))
         except (URLError, OSError, ValueError, LookupError) as error:
             print(f"{site}: crawl failed: {error}", file=sys.stderr)
-    return find_mentions(pages, symbols)
+    return find_mentions(pages, symbols, aliases)
 
 
 # ---------- snapshot ----------
 
-def snapshot(symbol, with_news=True, mentions=None, interval="5m"):
+def snapshot(symbol, with_news=True, interval="5m"):
     record = {"symbol": symbol, "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     try:
         record["quote"] = quote(symbol, interval)
@@ -227,8 +248,6 @@ def snapshot(symbol, with_news=True, mentions=None, interval="5m"):
         except (URLError, HTTPError, OSError, ValueError, ET.ParseError) as error:
             record["news"] = []
             record.setdefault("errors", []).append(f"news: {error}")
-    if mentions is not None:
-        record["mentions"] = mentions.get(symbol)
     return record
 
 
@@ -253,9 +272,15 @@ def main():
 
     try:
         while True:
-            mentions = crawl_mentions(args.site, symbols, args.limit) if args.site else None
-            for symbol in symbols:
-                line = json.dumps(snapshot(symbol, not args.no_news, mentions, args.interval), ensure_ascii=False)
+            records = [snapshot(symbol, not args.no_news, args.interval) for symbol in symbols]
+            if args.site:
+                aliases = {r["symbol"]: [a] for r in records
+                           if (a := company_alias((r["quote"] or {}).get("name")))}
+                mentions = crawl_mentions(args.site, symbols, args.limit, aliases)
+                for record in records:
+                    record["mentions"] = mentions[record["symbol"]]
+            for record in records:
+                line = json.dumps(record, ensure_ascii=False)
                 print(line, flush=True)
                 if args.out:
                     args.out.parent.mkdir(parents=True, exist_ok=True)
