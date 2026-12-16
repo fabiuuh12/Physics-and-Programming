@@ -103,7 +103,8 @@ def serve(crawl, seed, limit, keywords):
 
         def do_GET(self):
             assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-                      "/graph.js": ("graph.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+                      "/graph.js": ("graph.js", "text/javascript"), "/spider.js": ("spider.js", "text/javascript"),
+                      "/reader.js": ("reader.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
             if self.path in assets:
                 name, mime = assets[self.path]
                 self.send_data(mime, (ASSETS / name).read_bytes())

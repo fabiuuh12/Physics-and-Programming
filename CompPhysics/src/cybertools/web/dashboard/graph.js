@@ -28,6 +28,10 @@ class OrbitGraph {
     this.selected = null;
     this.hover = null;
     this.autoFit = true;
+    this.spider = new Spider({scale: 0.42});
+    this.spider.speed = 260;
+    this.spiderVisible = false;
+    this.lastFrame = 0;
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -53,6 +57,19 @@ class OrbitGraph {
     this.selected = this.hover = null;
     this.view = {x: this.width / 2, y: this.height / 2, k: 1};
     this.autoFit = true;
+    this.spiderVisible = false;
+    this.spiderAt = null;
+  }
+
+  // Send the spider to a node (the page being fetched). It walks there across the graph.
+  crawlTo(id) {
+    const node = this.nodes.get(id);
+    if (!node) return;
+    if (!this.spiderVisible) {
+      this.spider.place(node.x, node.y - 40);
+      this.spiderVisible = true;
+    }
+    this.spiderAt = id;
   }
 
   node(id) { return this.nodes.get(id); }
@@ -151,6 +168,8 @@ class OrbitGraph {
   draw(time) {
     const {ctx, width, height} = this;
     if (!width) return;
+    const dt = Math.min(0.05, (time - (this.lastFrame || time)) / 1000);
+    this.lastFrame = time;
     ctx.clearRect(0, 0, width, height);
     const focus = this.selected ? this.adjacent.get(this.selected) : null;
     const lit = node => !focus || node.id === this.selected || focus.has(node.id);
@@ -197,6 +216,19 @@ class OrbitGraph {
       }
     }
     ctx.globalAlpha = 1;
+    if (this.spiderVisible) {
+      const goal = this.nodes.get(this.spiderAt);
+      if (goal) {
+        // Stand just above the node; travel faster across long distances so it keeps up with the crawl.
+        const gx = goal.x, gy = goal.y - this.radius(goal) - 6;
+        const far = Math.hypot(gx - this.spider.x, gy - this.spider.y);
+        this.spider.speed = Math.max(220, far * 1.6);
+        if (far > 2) this.spider.walkTo(gx, gy);
+      }
+      this.spider.scale = Math.max(0.3, Math.min(0.9, 0.5 / Math.sqrt(this.view.k)));
+      if (!this.reduced) this.spider.update(dt); else if (goal) this.spider.place(goal.x, goal.y - 14);
+      this.spider.draw(ctx);
+    }
     ctx.restore();
     // Labels in screen space so text stays crisp.
     ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";

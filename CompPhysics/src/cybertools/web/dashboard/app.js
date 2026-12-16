@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const pages = new Map();     // url -> page record
 const entities = new Map();  // "type:value" -> entity record
 let rootUrl = null;
+const fetchOrder = [];   // fetched page URLs, in crawl order
 let crawling = false;
 let lastMarket = [];
 const typeFilter = new Set();
@@ -113,6 +114,7 @@ function receive(event, origin) {
     if (event.status === "Fetching") {
       for (const n of graph.nodes.values()) n.pulse = false;
       node.pulse = true;
+      graph.crawlTo(event.url);
       logEvent("Fetching " + event.url);
     } else {
       page.status = event.status;
@@ -125,6 +127,9 @@ function receive(event, origin) {
     const page = pages.get(event.url);
     Object.assign(page, {title: event.title, text: event.text, matches: event.matches, metadata: event.metadata, status: "Fetched"});
     graph.upsert(event.url, {label: pageLabel(page), status: "fetched", match: event.matches.length > 0, pulse: false});
+    if (!fetchOrder.includes(event.url)) fetchOrder.push(event.url);
+    // Entities for this page arrive right after it, so let them land before the reader starts.
+    setTimeout(() => reader.pageFetched(event.url), 50);
     logEvent("Read " + pageLabel(page) + (event.matches.length ? " · matched " + event.matches.join(", ") : ""));
   } else if (event.kind === "entity") {
     const id = entityId(event.type, event.value);
@@ -157,6 +162,7 @@ async function crawl(url, keywords, limit, origin = null) {
   $("start").disabled = true;
   if (!origin) {
     pages.clear(); entities.clear(); rootUrl = null; graph.clear();
+    fetchOrder.length = 0; reader.reset();
     inspect(null);
   }
   setState("running", "Crawling");
@@ -240,6 +246,11 @@ function inspect(node, refresh = false) {
     expand.disabled = crawling;
     expand.onclick = () => crawl(target, $("keywords").value, Math.min(10, Number($("limit").value) || 10), node.id);
     actions.append(expand);
+  }
+  if (isPage && page.status === "Fetched") {
+    const read = el("button", "🕷 Read with spider", "go");
+    read.onclick = () => { showView("reader"); reader.open(page.url); };
+    actions.append(read);
   }
   const source = isPage ? page.url : entity.url;
   if (safeHref(source)) actions.append(link("Open source ↗", source));
@@ -347,6 +358,7 @@ function showView(name) {
   if (name === "entities") renderEntities();
   if (name === "sources") renderSources();
   if (name === "lookup") $("handle").focus();
+  if (name === "reader") reader.shown();
   if (name === "markets" && !lastMarket.length) loadMarkets();
 }
 for (const button of document.querySelectorAll(".rail button[data-view]")) button.onclick = () => showView(button.dataset.view);
