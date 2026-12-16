@@ -4,6 +4,7 @@
 | --- | --- |
 | [simulations](simulations/README.md) | Physics and mathematics demonstrations grouped by subject |
 | [cybertools](cybertools/README.md) | Security, network, forensics and file utilities |
+| [trading](trading/README.md) | Market scout that crawls quotes, news and site mentions for stocks |
 | [vision](vision/) | Camera experiments and hand-input bridges |
 | [optics](optics/) | Shared Python scenes used by the camera runners |
 | [common](common/) | Shared C++ rendering, numerical and path helpers |
