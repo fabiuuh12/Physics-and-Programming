@@ -267,27 +267,86 @@ const mission = (() => {
     refresh();
   }
 
-  // Market ticker tape along the bottom.
-  function renderTicker(records) {
-    const tape = $m("mTicker");
-    if (!records?.length) return;
-    const items = records.filter(r => r.quote).map(r => {
-      const q = r.quote, up = (q.change_pct ?? 0) >= 0;
-      const item = el("span", null, "tick");
-      item.append(el("b", r.symbol), el("span", fmt(q.price)), el("em", (up ? "▲ +" : "▼ ") + fmt(q.change_pct) + "%", up ? "up" : "down"));
-      return item;
-    });
-    const track = el("div", null, "track");
-    track.append(...items, ...items.map(i => i.cloneNode(true)));
-    track.style.animationDuration = Math.max(20, items.length * 6) + "s";
-    tape.replaceChildren(el("span", "MARKETS", "tlabel"), track);
+  // Market ticker tape along the bottom: indices, crypto, commodities, currencies and large caps.
+  const TAPE = [
+    ["Indices", ["^GSPC", "^DJI", "^IXIC", "^RUT", "^VIX", "^TNX"]],
+    ["Crypto", ["BTC-USD", "ETH-USD", "SOL-USD"]],
+    ["Commodities", ["GC=F", "SI=F", "CL=F", "NG=F"]],
+    ["FX", ["EURUSD=X", "GBPUSD=X", "JPY=X"]],
+    ["Stocks", ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "AVGO", "JPM", "V", "NFLX", "AMD"]],
+  ];
+  const LABELS = {"^GSPC": "S&P 500", "^DJI": "DOW", "^IXIC": "NASDAQ", "^RUT": "RUSSELL 2K", "^VIX": "VIX", "^TNX": "US 10Y",
+    "BTC-USD": "BTC", "ETH-USD": "ETH", "SOL-USD": "SOL", "GC=F": "GOLD", "SI=F": "SILVER", "CL=F": "WTI OIL", "NG=F": "NAT GAS",
+    "EURUSD=X": "EUR/USD", "GBPUSD=X": "GBP/USD", "JPY=X": "USD/JPY"};
+  let tapeData = [];
+
+  function tickSpark(closes, up) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 44 16"); svg.setAttribute("preserveAspectRatio", "none"); svg.classList.add("tspark");
+    if (closes?.length > 1) {
+      const lo = Math.min(...closes), hi = Math.max(...closes), span = hi - lo || 1;
+      const line = document.createElementNS(ns, "polyline");
+      line.setAttribute("points", closes.map((c, i) => `${(i / (closes.length - 1) * 44).toFixed(1)},${(14 - (c - lo) / span * 12).toFixed(1)}`).join(" "));
+      line.setAttribute("fill", "none"); line.setAttribute("stroke", up ? "#4ade80" : "#f87171"); line.setAttribute("stroke-width", "1.3");
+      line.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.append(line);
+    }
+    return svg;
   }
+
+  function tapePrice(r) {
+    const digits = /=X$/.test(r.symbol) ? 4 : r.price >= 1000 ? 2 : r.price >= 1 ? 2 : 4;
+    return Number(r.price).toLocaleString(undefined, {minimumFractionDigits: digits, maximumFractionDigits: digits});
+  }
+
+  function tapeSet() {
+    const bySymbol = new Map(tapeData.map(r => [r.symbol, r]));
+    const set = el("div", null, "tset");
+    for (const [group, symbols] of TAPE) {
+      const rows = symbols.map(s => bySymbol.get(s)).filter(r => r?.price != null);
+      if (!rows.length) continue;
+      set.append(el("span", group, "tgroup"));
+      for (const r of rows) {
+        const up = (r.change_pct ?? 0) >= 0;
+        const item = el("span", null, "tick");
+        item.title = `${r.name || r.symbol} (${r.symbol})`;
+        item.append(el("b", LABELS[r.symbol] || r.symbol), el("span", tapePrice(r)),
+                    el("em", (up ? "▲ +" : "▼ ") + (r.change_pct ?? 0).toFixed(2) + "%", up ? "up" : "down"), tickSpark(r.closes, up));
+        set.append(item);
+      }
+    }
+    return set;
+  }
+
+  // Repeat the set until one half of the track is wider than the bar, then duplicate that half,
+  // so the loop is seamless and the bar is never empty.
+  function renderTape() {
+    const tape = $m("mTicker");
+    if (!tapeData.length || !tape.clientWidth) return;
+    const track = el("div", null, "track");
+    const label = el("span", "MARKETS", "tlabel");
+    tape.replaceChildren(label, track);
+    const first = tapeSet();
+    track.append(first);
+    const setWidth = first.getBoundingClientRect().width || 1;
+    const visible = tape.clientWidth - label.getBoundingClientRect().width;
+    const copies = Math.max(1, Math.ceil(visible / setWidth));
+    for (let i = 1; i < copies; i++) track.append(tapeSet());
+    for (let i = 0; i < copies; i++) track.append(tapeSet());
+    track.style.animationDuration = (setWidth * copies / 55) + "s";   // about 55 px per second
+  }
+  new ResizeObserver(() => renderTape()).observe($m("mTicker"));
+
   async function loadTicker() {
     try {
-      const symbols = $("symbols").value.split(/[\s,]+/).filter(Boolean).slice(0, 8);
-      renderTicker(await fetchMarket(symbols));
-    } catch { /* ticker is optional */ }
+      const response = await fetch("/ticker", {method: "POST", body: JSON.stringify({symbols: TAPE.flatMap(([, s]) => s)})});
+      if (!response.ok) throw new Error(response.status);
+      tapeData = await response.json();
+      renderTape();
+    } catch { if (!tapeData.length) $m("mTicker").replaceChildren(el("span", "MARKETS", "tlabel"), el("span", "Quotes unavailable right now.", "muted")); }
   }
+  function renderTicker() { /* the tape has its own symbol list */ }
 
   for (const b of document.querySelectorAll("#mTelemetryTabs button")) {
     b.onclick = () => {
@@ -301,7 +360,7 @@ const mission = (() => {
   $m("mFocus").onclick = () => { const t = globe.target; t ? globe.focus(t.lat, t.lon) : (globe.spin = true); };
   setInterval(() => { if (crawling) refresh(); }, 1000);
   loadTicker();
-  tickerTimer = setInterval(loadTicker, 120000);
+  tickerTimer = setInterval(loadTicker, 60000);
 
   return {
     refresh, event, renderTicker,

@@ -96,6 +96,13 @@ def geolocate(hosts):
         return list(pool.map(locate_host, cleaned))
 
 
+def ticker(symbols):
+    cleaned = list(dict.fromkeys(s.strip().upper() for s in symbols if isinstance(s, str) and s.strip()))
+    if not 1 <= len(cleaned) <= 40 or not all(TICKER.fullmatch(s) for s in cleaned):
+        raise ValueError("Send one to forty ticker symbols.")
+    return market_scout().tape(cleaned)
+
+
 def with_entities(emit):
     """Pass crawler events through, adding an "entity" event for everything found on each page."""
     def forward(event):
@@ -186,7 +193,7 @@ def serve(crawl, seed, limit, keywords):
                 self.send_error(404)
 
         def do_POST(self):
-            if self.path not in {"/crawl", "/profile", "/market", "/geo"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
+            if self.path not in {"/crawl", "/profile", "/market", "/geo", "/ticker"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
                 self.send_error(403)
                 return
             try:
@@ -197,6 +204,9 @@ def serve(crawl, seed, limit, keywords):
                 if self.path == "/profile":
                     result = instagram_profile(crawl, data["username"])
                     self.send_data("application/json", json.dumps(result).encode())
+                    return
+                if self.path == "/ticker":
+                    self.send_data("application/json", json.dumps(ticker(data["symbols"])).encode())
                     return
                 if self.path == "/geo":
                     self.send_data("application/json", json.dumps(geolocate(data["hosts"])).encode())

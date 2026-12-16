@@ -86,3 +86,14 @@ def test_company_names_count_as_mentions_in_any_case():
 
 def test_crawler_module_loads():
     assert callable(scout.load_crawler())
+
+
+def test_spark_payload_gives_one_quote_per_symbol():
+    payload = {"spark": {"result": [
+        {"symbol": "^GSPC", "response": [{"meta": {"regularMarketPrice": 110.0, "chartPreviousClose": 100.0, "shortName": "S&P 500"},
+                                          "indicators": {"quote": [{"close": [100.0, None, 105.0, 110.0]}]}}]},
+        {"symbol": "BAD", "response": []},
+    ]}}
+    [quote] = scout.parse_spark(payload)
+    assert quote["symbol"] == "^GSPC" and quote["name"] == "S&P 500"
+    assert quote["change_pct"] == 10.0 and quote["closes"] == [100.0, 105.0, 110.0]

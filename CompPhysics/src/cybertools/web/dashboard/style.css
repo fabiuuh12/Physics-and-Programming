@@ -498,3 +498,11 @@ tbody tr:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--c,#38c8f
 .mpages th:nth-child(1){width:64px}.mpages th:nth-child(3){width:58px}.mpages th:nth-child(4){width:74px}
 .mpages td{max-width:none;overflow:hidden;text-overflow:ellipsis}
 .mpages .mchip{font-size:8.5px;padding:2px 6px}
+.ticker{gap:0}
+.track{flex:none;display:flex;gap:0;padding-left:0;will-change:transform}
+.tset{display:flex;align-items:center;gap:26px;padding-right:26px;white-space:nowrap}
+.tgroup{font:700 9.5px var(--mono);letter-spacing:.14em;color:#38c8ff;padding:3px 8px;border:1px solid rgba(56,200,255,.3);border-radius:4px;background:rgba(56,200,255,.07)}
+.tick{display:inline-flex;align-items:center;gap:8px}
+.tick em.up{color:#4ade80}.tick em.down{color:#f87171}
+.tspark{width:44px;height:16px;flex:none;opacity:.9}
+.ticker::after{content:"";position:absolute;right:0;top:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,rgba(5,12,24,.95));pointer-events:none}

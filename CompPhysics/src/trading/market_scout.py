@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 AGENT = "Mozilla/5.0 (compatible; CompPhysicsMarketScout)"
 CRAWLER_PATH = Path(__file__).resolve().parents[1] / "cybertools" / "web" / "Web Crawler.py"
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval={interval}&range={span}"
+SPARK_URL = "https://query1.finance.yahoo.com/v7/finance/spark?symbols={symbols}&range=1d&interval=15m"
 NEWS_URL = "https://feeds.finance.yahoo.com/rss/2.0/headline?s={symbol}&region=US&lang=en-US"
 REQUEST_GAP = 1.0  # seconds between requests to the same feed host
 BYTE_LIMIT = 2_000_000
@@ -137,6 +138,35 @@ def parse_chart(payload):
 def quote(symbol, interval="5m", span="1d"):
     url = CHART_URL.format(symbol=urlquote(symbol), interval=interval, span=span)
     return parse_chart(json.loads(fetch(url)))
+
+
+def parse_spark(payload):
+    """Quote summaries for many symbols from one Yahoo spark response."""
+    out = []
+    for result in (payload.get("spark") or {}).get("result") or []:
+        response = (result.get("response") or [None])[0]
+        if not response:
+            continue
+        meta = response.get("meta") or {}
+        quote = ((response.get("indicators") or {}).get("quote") or [{}])[0]
+        closes = [c for c in quote.get("close") or [] if c is not None]
+        price = meta.get("regularMarketPrice") or (closes[-1] if closes else None)
+        previous = meta.get("chartPreviousClose") or meta.get("previousClose")
+        out.append({"symbol": result.get("symbol"), "name": meta.get("shortName") or meta.get("longName"),
+                    "price": price, "currency": meta.get("currency"),
+                    "change_pct": round((price / previous - 1) * 100, 3) if price and previous else None,
+                    "closes": [round(c, 4) for c in closes[-60:]]})
+    return out
+
+
+def tape(symbols):
+    """Lightweight quotes for a ticker tape: up to 20 symbols per request, returned in the order asked."""
+    out = []
+    for start in range(0, len(symbols), 20):
+        batch = ",".join(urlquote(s, safe="") for s in symbols[start:start + 20])
+        out.extend(parse_spark(json.loads(fetch(SPARK_URL.format(symbols=batch)))))
+    order = {s: i for i, s in enumerate(symbols)}
+    return sorted(out, key=lambda r: order.get(r["symbol"], len(order)))
 
 
 # ---------- news ----------
