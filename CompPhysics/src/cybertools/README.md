@@ -44,3 +44,20 @@ python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --dashboard
 Press **Launch crawl** to explore the built-in aeronautics sample, or enter a public starting URL and your own keywords. Each edge records the first link or redirect through which the crawler discovered a page. Select a node to inspect its trail, highlighted passages, extracted text and original source. The local server prints its address and stops with Ctrl+C. Each new run replaces the previous map.
 
 Select **Username lookup** in the dashboard and enter an Instagram handle, with or without the leading @. Orbit checks the public profile page using the crawler's robots.txt and HTTPS settings. The result includes a direct link and any identifiable profile metadata Instagram serves. A restricted or unavailable response leaves account existence unconfirmed.
+
+### ARGUS spider playground and reader
+
+With Node 24 and Python 3 installed, run these commands from the repository root:
+
+```sh
+npm ci --prefix CompPhysics/src/cybertools/web/argus
+python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --argus
+```
+
+Click anywhere in **Playground** to steer. Use **PDF reader** to open a local text PDF or **Web crawl** to read pages from a ten-request crawl. Set an optional highlight term before opening a document. The reader visits up to 100 keyword and numeric matches per page, falling back to text excerpts when neither appears. Silk connects repeated values or terms on the current page. Use Previous and Next to revisit pages. For image-only pages, use Next to continue. Pause and speed affect playback while extraction can continue.
+
+PDF.js renders one page at a time and supplies the text layer used to locate highlights. Web pages appear in an extracted-text reading view. The local WebSocket adapter streams events from the existing Python crawler. The playground and PDF reader run independently of that adapter. The source and install instructions for PDF.js are available from [Mozilla](https://mozilla.github.io/pdf.js/).
+
+The original ARGUS rig uses a procedural tetrapod gait and analytic two-bone IK. The technical reference was [lulu38m/spider-crawler (MIT)](https://github.com/lulu38m/spider-crawler). ARGUS uses its own implementation.
+
+From the `argus` directory, run `npm test` for the gait checks and `npm run build` for type checking and the production bundle. `npm run preview` serves the build with the local WebSocket adapter.

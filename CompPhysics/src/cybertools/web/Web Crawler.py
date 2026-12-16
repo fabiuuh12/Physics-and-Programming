@@ -171,13 +171,20 @@ def crawl(seed, limit, keywords, emit=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dashboard", action="store_true", help="open the local crawl dashboard")
+    views = parser.add_mutually_exclusive_group()
+    views.add_argument("--argus", action="store_true", help="open the procedural spider playground and document reader")
+    views.add_argument("--dashboard", action="store_true", help="open the local crawl dashboard")
     parser.add_argument("url", nargs="?", help="starting page")
     parser.add_argument("--limit", type=int, default=20, help="maximum page requests (default 20)")
     parser.add_argument("--keyword", action="append", default=[], help="save matches for any supplied keyword")
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("--limit must be positive")
+    if args.argus:
+        app = Path(__file__).resolve().parent / "argus"
+        if not (app / "node_modules" / ".bin" / "vite").exists():
+            parser.error(f'install the playground dependencies with npm ci --prefix "{app}"')
+        os.execlp("npm", "npm", "--prefix", str(app), "run", "dev", "--", "--open")
     if args.dashboard:
         sys.dont_write_bytecode = True
         from dashboard.server import serve
