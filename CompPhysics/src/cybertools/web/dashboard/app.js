@@ -318,6 +318,14 @@ function inspect(node, refresh = false) {
     expand.onclick = () => crawl(target, $("keywords").value, Math.min(10, Number($("limit").value) || 10), node.id);
     actions.append(expand);
   }
+  let auditHost = null;
+  try { auditHost = isPage ? new URL(page.url).hostname : entity.type === "domain" ? entity.value : entity.type === "email" ? entity.value.split("@")[1] : null; } catch { /* not a URL */ }
+  if (auditHost && typeof security !== "undefined") {
+    const audit = el("button", "🛡 Audit security", "go");
+    audit.title = "Grade " + auditHost + "'s headers, TLS, DNS and registration";
+    audit.onclick = () => security.open("audit", {target: auditHost, run: true});
+    actions.append(audit);
+  }
   if (isPage && page.status === "Fetched") {
     const read = el("button", "🕷 Read with spider", "go");
     read.onclick = () => { showView("reader"); reader.open(page.url); };
@@ -431,7 +439,8 @@ function showView(name) {
   if (name === "lookup") $("handle").focus();
   if (name === "reader") reader.shown();
   if (name === "mission") mission.shown();
-  if (name === "markets" && !lastMarket.length) loadMarkets();
+  if (name === "markets") { board.shown(); if (!lastMarket.length) loadMarkets(); }
+  if (name === "security") security.shown();
 }
 for (const button of document.querySelectorAll(".rail button[data-view]")) button.onclick = () => showView(button.dataset.view);
 

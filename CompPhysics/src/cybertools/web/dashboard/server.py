@@ -13,6 +13,7 @@ from threading import Lock
 from urllib.parse import urldefrag
 import webbrowser
 
+from . import security
 from .entities import extract
 
 ASSETS = Path(__file__).parent
@@ -174,7 +175,9 @@ def serve(crawl, seed, limit, keywords):
             assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                       "/globe.js": ("globe.js", "text/javascript"), "/mission.js": ("mission.js", "text/javascript"),
                       "/graph.js": ("graph.js", "text/javascript"), "/spider.js": ("spider.js", "text/javascript"),
-                      "/reader.js": ("reader.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+                      "/reader.js": ("reader.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
+                      "/security.js": ("security.js", "text/javascript"), "/board.js": ("board.js", "text/javascript"),
+                      "/fx.js": ("fx.js", "text/javascript")}
             if self.path == "/earth.jpg":
                 self.send_data("image/jpeg", (Path(__file__).resolve().parents[4] / "resources/textures/earth_land_ocean_ice_2048.jpg").read_bytes())
             elif self.path == "/inter.ttf":
@@ -192,8 +195,16 @@ def serve(crawl, seed, limit, keywords):
             else:
                 self.send_error(404)
 
+        def send_json(self, status, payload):
+            data = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_POST(self):
-            if self.path not in {"/crawl", "/profile", "/market", "/geo", "/ticker"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
+            if self.path not in {"/crawl", "/profile", "/market", "/geo", "/ticker", "/security", "/sentiment"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
                 self.send_error(403)
                 return
             try:
@@ -204,6 +215,20 @@ def serve(crawl, seed, limit, keywords):
                 if self.path == "/profile":
                     result = instagram_profile(crawl, data["username"])
                     self.send_data("application/json", json.dumps(result).encode())
+                    return
+                if self.path == "/security":
+                    try:
+                        self.send_json(200, security.run(data))
+                    except (ValueError, KeyError, TypeError, PermissionError) as error:
+                        self.send_json(400, {"error": str(error) if not isinstance(error, KeyError) else "Missing field " + str(error)})
+                    except (LookupError, OSError) as error:
+                        self.send_json(502, {"error": str(error)})
+                    return
+                if self.path == "/sentiment":
+                    try:
+                        self.send_json(200, market_scout().fear_greed())
+                    except (OSError, ValueError, KeyError) as error:
+                        self.send_json(502, {"error": f"Fear & Greed index unavailable ({error})."})
                     return
                 if self.path == "/ticker":
                     self.send_data("application/json", json.dumps(ticker(data["symbols"])).encode())

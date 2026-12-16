@@ -23,6 +23,7 @@ AGENT = "Mozilla/5.0 (compatible; CompPhysicsMarketScout)"
 CRAWLER_PATH = Path(__file__).resolve().parents[1] / "cybertools" / "web" / "Web Crawler.py"
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval={interval}&range={span}"
 SPARK_URL = "https://query1.finance.yahoo.com/v7/finance/spark?symbols={symbols}&range=1d&interval=15m"
+FEAR_GREED_URL = "https://api.alternative.me/fng/?limit=30"
 NEWS_URL = "https://feeds.finance.yahoo.com/rss/2.0/headline?s={symbol}&region=US&lang=en-US"
 REQUEST_GAP = 1.0  # seconds between requests to the same feed host
 BYTE_LIMIT = 2_000_000
@@ -167,6 +168,17 @@ def tape(symbols):
         out.extend(parse_spark(json.loads(fetch(SPARK_URL.format(symbols=batch)))))
     order = {s: i for i, s in enumerate(symbols)}
     return sorted(out, key=lambda r: order.get(r["symbol"], len(order)))
+
+
+def parse_fear_greed(payload):
+    """Crypto Fear & Greed index (0 = extreme fear, 100 = extreme greed), newest first."""
+    days = [{"value": int(d["value"]), "label": d.get("value_classification", ""), "time": int(d["timestamp"])}
+            for d in payload.get("data", []) if str(d.get("value", "")).isdigit()]
+    return {"now": days[0] if days else None, "history": days}
+
+
+def fear_greed():
+    return parse_fear_greed(json.loads(fetch(FEAR_GREED_URL)))
 
 
 # ---------- news ----------

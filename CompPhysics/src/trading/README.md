@@ -32,6 +32,8 @@ python3 CompPhysics/src/trading/market_scout.py AAPL NVDA --watch 300 --out Comp
 
 `--interval` picks the bar size (`1m` to `60m`, default `5m`); `--no-news` skips headlines. Stop `--watch` with Ctrl+C.
 
+From Python, `tape(symbols)` returns lightweight quotes with intraday sparklines for many symbols at once (20 per request), and `fear_greed()` returns the crypto Fear & Greed index (0 = extreme fear, 100 = extreme greed) with 30 days of history from [alternative.me](https://alternative.me/crypto/fear-and-greed-index/). The ORBIT console's market board and ticker use both.
+
 ### Limits
 
 - Quotes and headlines come from Yahoo Finance's public, unofficial endpoints. They can change or rate-limit without notice, and quotes may be delayed. A real-money bot should use a broker's market-data API instead.

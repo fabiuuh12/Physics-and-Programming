@@ -97,3 +97,13 @@ def test_spark_payload_gives_one_quote_per_symbol():
     [quote] = scout.parse_spark(payload)
     assert quote["symbol"] == "^GSPC" and quote["name"] == "S&P 500"
     assert quote["change_pct"] == 10.0 and quote["closes"] == [100.0, 105.0, 110.0]
+
+
+def test_fear_greed_payload_is_parsed_newest_first():
+    payload = {"data": [{"value": "6", "value_classification": "Extreme Fear", "timestamp": "1797379200"},
+                        {"value": "41", "value_classification": "Fear", "timestamp": "1797292800"},
+                        {"value": "", "timestamp": "1"}]}
+    result = scout.parse_fear_greed(payload)
+    assert result["now"] == {"value": 6, "label": "Extreme Fear", "time": 1797379200}
+    assert [d["value"] for d in result["history"]] == [6, 41]
+    assert scout.parse_fear_greed({})["now"] is None

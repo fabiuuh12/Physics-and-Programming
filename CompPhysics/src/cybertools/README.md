@@ -35,7 +35,7 @@ python3 "CompPhysics/src/cybertools/web/Web Crawler.py" https://www.nasa.gov/aer
 
 Each line contains the source URL, page title and extracted text. Repeat `--keyword` to match any of several terms, or omit it to collect every HTML page visited. The crawler follows links from unmatched pages too. It stays on the starting origin, consults robots.txt and waits at least one second between requests. The limit counts page requests, including redirects. It reads server-supplied HTML, so listings loaded by JavaScript need another data source. For stock quotes and headlines, use the [market scout](../trading/README.md).
 
-## ORBIT intelligence console
+## ORBIT cyber intelligence console
 
 Open the crawler's interface from the repository root:
 
@@ -43,17 +43,40 @@ Open the crawler's interface from the repository root:
 python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --dashboard
 ```
 
-The local server prints its address, opens your browser, and stops with Ctrl+C. Enter a target URL, optional keywords and a page budget, then press **Launch crawl**. The default URL crawls a built-in sample site that contains one of each entity type.
+The local server prints its address, opens your browser, and stops with Ctrl+C. ORBIT combines OSINT crawling, a security toolkit and market data in one console. Enter a target URL, optional keywords and a page budget, then press **Launch crawl**. The default URL crawls a built-in sample site that contains one of each entity type.
 
 | View | What it shows |
 | --- | --- |
 | **Mission** | The home view: the crawl as a satellite operation around a WebGL Earth. The globe is shaded by the real sun position for the current UTC time and shows the crawler in orbit with a live callout. When a crawl finishes, the target and up to 29 linked domains are resolved with your system's DNS and their servers are placed on the globe with great-circle arcs from the target. Panels show the target's IP, ASN, host organisation and location; crawl pass timing, rate and ETA; crawl, content and network telemetry (response times, data received, hosts and countries); HTTP status counts with a per-page response-time chart; recent pages; an entity donut with discovery depth; a mission stepper; recent events; and a scrolling market tape with 28 instruments (indices, crypto, commodities, FX and large-cap stocks) and sparklines, refreshed every minute. Drag the globe to rotate, scroll to zoom and double-click to resume spinning. |
 | **Graph** | Crawled pages and the entities found on them, as a live force-directed graph. Pages are linked to the pages they were discovered from and to everything found on them. Select a node to see its provenance (the pages it was found on), a confidence level based on how many pages confirm it, its attributes, matched passages, discovery trail and connections. **Expand** crawls again from a page or domain and merges the results. Click legend items to hide types, drag nodes, and scroll to zoom. **Export JSON** saves the whole graph. |
 | **Reader** | A procedural spider reads each fetched page's extracted text. It walks to every figure (money, percentages, large numbers), entity and keyword in reading order, catches it with a glowing highlight and a pop-up value, and joins repeated values with silk. The side panel holds a live report (catches by type, largest figures, repeated values) and a **Found** list; click a catch and the spider runs back to it. Controls: pause, 0.5–4× speed, **LIVE** (follow the crawl, climbing to each new page as it arrives), previous/next page and **Skip to results**. **Ask** finds the passage that best matches a question, sends the spider there and highlights it in green. Pages with nothing to catch fall back to the opening words of their sentences. Open a page from the graph with **Read with spider**. |
+| **Security** | An 11-tool security toolkit (see below). Pages, domains and emails in the graph have an **Audit security** button. |
 | **Entities** | A table of every entity with type filters, search, and CSV/JSON export. |
 | **Sources** | Every page the crawl discovered, with its status, depth, entity count and keyword matches. |
-| **Markets** | Live quote cards from the [market scout](../trading/README.md): intraday chart with VWAP, day range, volume, EMAs, RSI, trend and scored headlines. Tickers found during a crawl appear as shortcuts, and ticker nodes in the graph have a **Load market data** button. |
+| **Markets** | A heatmap board with tabs for crypto (24 coins, with the crypto Fear & Greed index), cybersecurity stocks, crypto stocks and ETFs, mega caps, semiconductors, finance, energy, ETFs and macro. Each tile shows price, daily change and an intraday sparkline, and the board refreshes every minute; click a tile to add it to the watchlist. Watchlist cards from the [market scout](../trading/README.md) show an intraday chart with VWAP, day range, volume, EMAs, RSI, trend and scored headlines. Tickers found during a crawl appear as shortcuts, and ticker nodes in the graph have a **Load market data** button. |
 | **Lookup** | Checks one Instagram handle's public profile page with the crawler's robots.txt and HTTPS settings. A restricted or unavailable response leaves account existence unconfirmed. |
+
+The header's **THREAT** level counts additions to CISA's Known Exploited Vulnerabilities catalog in the last seven days (low up to 5, guarded up to 12, elevated up to 25, high above). Click it for the feed.
+
+### Security toolkit
+
+| Tool | What it does | Where data comes from |
+| --- | --- | --- |
+| **Site audit** | Grades a domain from A+ to F: security headers (HSTS, CSP, frame, MIME, referrer, permissions and opener policies), cookie flags, version disclosure, HTTP-to-HTTPS redirect, `security.txt`, TLS certificate and protocol, DNS records, SPF, DMARC, DNSSEC, CAA and registration age. Lists findings by severity with fixes, and exports JSON or a Markdown report. | The site itself, Cloudflare DNS over HTTPS, the registry's RDAP server (from IANA's bootstrap list) |
+| **Subdomains** | Lists names from certificate-transparency logs, flags staging- and admin-looking hosts, and resolves up to 40 at a time to IPs, countries and networks. | crt.sh, falling back to Cert Spotter; ipwho.is for locations |
+| **Port check** | TCP connect test of 24 common service ports, flagging risky exposed services such as RDP, SMB, Telnet and databases. | Direct connections; requires confirming that you are authorised to test the host |
+| **Exploited now** | CISA's Known Exploited Vulnerabilities catalog, newest first, with ransomware flags and patch deadlines; searchable. | CISA KEV feed (cached for six hours) |
+| **CVE search** | Looks up a CVE ID or searches by product, newest first, with CVSS score, vector, CWE and an "exploited in the wild" flag. | NIST NVD API 2.0 (about five requests per 30 seconds without a key) |
+| **IOC extractor** | Pulls URLs, IPs, domains, emails, MD5/SHA-1/SHA-256 hashes, CVEs, MITRE ATT&CK IDs and Bitcoin/Ethereum addresses from pasted text, understands defanged input and exports CSV. | Runs in the browser |
+| **Password audit** | Entropy and pattern analysis (common passwords, leetspeak, sequences, years) with crack-time estimates, plus a breach check. | Have I Been Pwned range API: only the first five characters of the password's SHA-1 hash leave the browser |
+| **Generator** | Random passwords and passphrases from `crypto.getRandomValues`. | Runs in the browser |
+| **Hash lab** | MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of text or files (up to 512 MB), checksum verification, and a hash-format identifier. | Runs in the browser |
+| **JWT decoder** | Decodes header and claims, shows expiry times, warns about `alg: none`, remote key headers, missing expiry and sensitive claims, and verifies HS256/384/512 signatures. | Runs in the browser |
+| **Encoder** | Base64, URL, hex, HTML entities, ROT13, binary, defang/refang, JSON pretty-print and Unix time, chained with **Use output as input**. | Runs in the browser |
+
+Everything except the port check is passive: it reads what a site already publishes or queries public databases. Use the port check only on hosts you own or have written permission to test; probing other people's systems can be illegal. Audit grades are heuristics for comparing configurations, not a penetration test.
+
+The console opens with a short boot sequence once per browser session (click or press a key to skip). With reduced motion enabled in the operating system, it skips the boot sequence, scan-line beam and logo glitch.
 
 During a crawl, the same spider walks across the graph to each page as it is fetched. Its legs are solved with two-bone inverse kinematics and step in an alternating tetrapod gait, following the technique of [lulu38m/spider-crawler (MIT)](https://github.com/lulu38m/spider-crawler) with ORBIT's own implementation. With reduced motion enabled in the operating system, the spider jumps between targets instead of walking.
 
