@@ -104,11 +104,35 @@ function discover(event) {
   if (!selected) inspect(event.url);
 }
 
+function visit(page) {
+  const spider = byId("spider");
+  spider.hidden = false;
+  spider.title = "Visiting " + page.url;
+  spider.style.left = page.x + "px";
+  spider.style.top = page.y + "px";
+  spider.getAnimations().forEach(animation => animation.cancel());
+  if (page.edge && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const length = page.edge.getTotalLength();
+    const frames = Array.from({length: 21}, (_, i) => {
+      const point = page.edge.getPointAtLength(length * i / 20);
+      return {left: point.x + "px", top: point.y + "px"};
+    });
+    spider.animate(frames, {duration: 720, easing: "ease-in-out"});
+  }
+  const viewport = byId("viewport");
+  if (page.x < viewport.scrollLeft + 32 || page.x > viewport.scrollLeft + viewport.clientWidth - 32 ||
+      page.y < viewport.scrollTop + 32 || page.y > viewport.scrollTop + viewport.clientHeight - 32) {
+    viewport.scrollTo(Math.max(0, page.x - viewport.clientWidth / 2),
+                      Math.max(0, page.y - viewport.clientHeight / 2));
+  }
+}
+
 function receive(event) {
   if (event.kind === "found") discover(event);
   if (event.kind === "page" || event.kind === "status") {
     const page = nodes.get(event.url);
     Object.assign(page, event);
+    if (event.status === "Fetching") visit(page);
     if (event.kind === "page") {
       page.status = "Fetched";
       page.button.firstChild.textContent = label(page);
@@ -126,6 +150,8 @@ function receive(event) {
 document.querySelector("form").onsubmit = async event => {
   event.preventDefault();
   byId("start").disabled = true;
+  byId("spider").hidden = true;
+  byId("map").classList.add("crawling");
   nodes.clear();
   columns.length = 0;
   selected = null;
@@ -155,6 +181,7 @@ document.querySelector("form").onsubmit = async event => {
     byId("state").textContent = "Crawl failed";
     byId("detail").textContent = error.message;
   } finally {
+    byId("map").classList.remove("crawling");
     byId("start").disabled = false;
   }
 };
