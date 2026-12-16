@@ -6,7 +6,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --experimental-strip-types --test tests/gait.mjs"
+    "test": "node --experimental-strip-types --test tests/gait.mjs",
+    "extension": "tsc --noEmit && vite build --config vite.extension.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "^5.4.0",

@@ -30,7 +30,9 @@ export class Spider {
   legs: Leg[] = [];
   private group = 0;
   private phase = 1;
-  constructor(point: Point) {
+  private foothold?: (candidate: Point) => Point;
+  constructor(point: Point, foothold?: (candidate: Point) => Point) {
+    this.foothold = foothold;
     this.pos = { ...point };
     this.target = { ...point };
     for (const side of [-1, 1])
@@ -88,7 +90,7 @@ export class Spider {
         this.legs.forEach((l, i) => {
           if (l.group === this.group) {
             l.start = { ...l.foot };
-            l.end = homes[i];
+            l.end = this.foothold?.(homes[i]) ?? homes[i];
           }
         });
       }

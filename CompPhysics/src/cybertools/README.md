@@ -61,3 +61,9 @@ PDF.js renders one page at a time and supplies the text layer used to locate hig
 The original ARGUS rig uses a procedural tetrapod gait and analytic two-bone IK. The technical reference was [lulu38m/spider-crawler (MIT)](https://github.com/lulu38m/spider-crawler). ARGUS uses its own implementation.
 
 From the `argus` directory, run `npm test` for the gait checks and `npm run build` for type checking and the production bundle. `npm run preview` serves the build with the local WebSocket adapter.
+
+### Release the spider on an open website
+
+Run `npm run extension` from `CompPhysics/src/cybertools/web/argus` after installing the playground dependencies. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the generated `dist-extension` folder.
+
+Open a website, click **ARGUS Page Spider** in the Extensions menu, and choose **Release spider on this page**. Enter a keyword or phrase and click **Scan page**. Leave the field empty to collect short text excerpts. The spider moves over the rendered page, scrolls to each target and highlights what it collects. **Save JSON** exports up to 100 findings per scan with the matched text, nearby text, title, URL and collection time. Save before closing, navigating away, or starting another scan. Each scan covers the current page's main document. The extension uses the active tab and keeps the findings in memory until you export them.

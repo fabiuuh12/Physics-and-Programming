@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ARGUS</title>
+    <style>
+      body {
+        width: 230px;
+        margin: 16px;
+        font: 14px system-ui;
+        color: #ddf2fb;
+        background: #07192a;
+      }
+      button {
+        padding: 9px;
+        background: #73f7c7;
+        border: 0;
+        border-radius: 5px;
+        font: inherit;
+      }
+      p:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="launch">Release spider on this page</button>
+    <p id="status" role="status"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>
