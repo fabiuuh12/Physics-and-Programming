@@ -3,11 +3,14 @@ import argparse
 from collections import deque
 from html.parser import HTMLParser
 import json
+import os
+from pathlib import Path
+import ssl
 import sys
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urldefrag, urljoin, urlsplit
-from urllib.request import build_opener, HTTPRedirectHandler, Request
+from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, Request
 from urllib.robotparser import RobotFileParser
 
 AGENT = "CompPhysicsCrawler"
@@ -73,7 +76,14 @@ def crawl(seed, limit, keywords, emit=None):
             emit({"kind": kind, **data})
 
     site = origin(seed)
-    opener = build_opener(ManualRedirect())
+    context = ssl.create_default_context()
+    # Framework Python on macOS can ship without a configured CA bundle.
+    paths = ssl.get_default_verify_paths()
+    if (sys.platform == "darwin" and not paths.cafile and not paths.capath
+            and "SSL_CERT_FILE" not in os.environ and "SSL_CERT_DIR" not in os.environ
+            and Path("/etc/ssl/cert.pem").is_file()):
+        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    opener = build_opener(ManualRedirect(), HTTPSHandler(context=context))
 
     def fetch(url):
         return opener.open(Request(url, headers={"User-Agent": AGENT}), timeout=10)
@@ -85,7 +95,7 @@ def crawl(seed, limit, keywords, emit=None):
     except HTTPError as error:
         with error:
             if error.code not in {404, 410}:
-                raise
+                raise OSError(f"The site returned HTTP {error.code} for robots.txt. Crawl stopped before fetching pages.") from error
         rules.parse([])
     delay = max(1, rules.crawl_delay(AGENT) or 0)
     rate = rules.request_rate(AGENT)
