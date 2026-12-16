@@ -65,3 +65,13 @@ def test_market_endpoint_rejects_bad_symbol_lists():
     for symbols in ([], ["AAPL"] * 0, ["<script>"], [f"S{i}" for i in range(9)]):
         with pytest.raises(ValueError):
             server.market(symbols)
+
+
+def test_geolocate_validates_hosts_and_skips_private_addresses(monkeypatch):
+    import pytest
+    for hosts in ([], ["bad host!"], [f"h{i}.example" for i in range(41)]):
+        with pytest.raises(ValueError):
+            server.geolocate(hosts)
+    monkeypatch.setattr(server.socket, "getaddrinfo", lambda host, *a, **k: [(None, None, None, None, ("127.0.0.1", 443))])
+    monkeypatch.setattr(server, "locate_ip", lambda ip: pytest.fail("private addresses must not be looked up"))
+    assert server.geolocate(["intranet.example"]) == [{"host": "intranet.example", "ip": "127.0.0.1", "error": "private or local address"}]

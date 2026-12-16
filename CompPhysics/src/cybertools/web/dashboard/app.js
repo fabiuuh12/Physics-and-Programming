@@ -106,6 +106,7 @@ function feed(text, color, strong) {
   li.append(el("i"), span);
   const list = $("feed");
   list.prepend(li);
+  if (typeof mission !== "undefined") mission.event((strong ? strong + " " : "") + text);
   while (list.children.length > 6) list.lastChild.remove();
 }
 function feedEntity(type, source) {
@@ -146,6 +147,7 @@ function refreshStats() {
     if (!$("view-sources").hidden) renderSources();
     renderCrawlTickers();
     if (graph.selected) inspect(graph.node(graph.selected), true);
+    if (typeof mission !== "undefined") mission.refresh();
   });
 }
 
@@ -171,9 +173,10 @@ function receive(event, origin) {
       node.pulse = true;
       graph.crawlTo(event.url);
       logEvent("Fetching " + event.url);
-      feed(new URL(event.url).pathname || "/", "#4ade80", "Fetching");
+      feed(new URL(event.url).pathname || "/", "#38c8ff", "Fetching");
     } else {
       page.status = event.status;
+      page.fetchedAt = Date.now();
       node.pulse = false;
       node.failed = !/Redirected/.test(event.status);
       if (node.status === "queued") node.status = node.failed ? "failed" : "redirect";
@@ -181,7 +184,8 @@ function receive(event, origin) {
     }
   } else if (event.kind === "page") {
     const page = pages.get(event.url);
-    Object.assign(page, {title: event.title, text: event.text, matches: event.matches, metadata: event.metadata, status: "Fetched"});
+    Object.assign(page, {title: event.title, text: event.text, matches: event.matches, metadata: event.metadata, status: "Fetched",
+                         ms: event.ms, bytes: event.bytes, fetchedAt: Date.now()});
     graph.upsert(event.url, {label: pageLabel(page), status: "fetched", match: event.matches.length > 0, pulse: false});
     if (!fetchOrder.includes(event.url)) fetchOrder.push(event.url);
     // Entities for this page arrive right after it, so let them land before the reader starts.
@@ -223,6 +227,7 @@ async function crawl(url, keywords, limit, origin = null) {
   crawlLimit = (origin ? crawlLimit : 0) + Number(limit);
   if (!origin) {
     $("feed").replaceChildren();
+    mission.started();
     pages.clear(); entities.clear(); rootUrl = null; graph.clear();
     fetchOrder.length = 0; reader.reset();
     inspect(null);
@@ -249,6 +254,7 @@ async function crawl(url, keywords, limit, origin = null) {
     }
     if (!complete) throw new Error("The connection ended before the crawl finished.");
     setState("done", "Complete");
+    mission.finished();
     feed(`${pages.size} pages · ${entities.size} entities`, "#facc15", "Crawl complete");
     logEvent(`Crawl complete · ${pages.size} pages · ${entities.size} entities`);
   } catch (error) {
@@ -264,7 +270,7 @@ async function crawl(url, keywords, limit, origin = null) {
 
 $("crawlForm").onsubmit = event => {
   event.preventDefault();
-  showView("graph");
+  if ($("view-mission").hidden && $("view-graph").hidden) showView("mission");
   crawl($("url").value.trim(), $("keywords").value, $("limit").value);
 };
 
@@ -424,6 +430,7 @@ function showView(name) {
   if (name === "sources") renderSources();
   if (name === "lookup") $("handle").focus();
   if (name === "reader") reader.shown();
+  if (name === "mission") mission.shown();
   if (name === "markets" && !lastMarket.length) loadMarkets();
 }
 for (const button of document.querySelectorAll(".rail button[data-view]")) button.onclick = () => showView(button.dataset.view);
@@ -573,6 +580,7 @@ async function loadMarkets() {
     previousMarket = lastMarket;
     lastMarket = await fetchMarket(symbols);
     $("marketCards").replaceChildren(...lastMarket.map(quoteCard));
+    mission.renderTicker(lastMarket);
     $("marketState").textContent = "Updated " + new Date().toLocaleTimeString();
   } catch (error) {
     $("marketState").textContent = error.message;

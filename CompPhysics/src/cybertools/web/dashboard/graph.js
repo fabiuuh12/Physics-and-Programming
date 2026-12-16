@@ -194,7 +194,7 @@ class OrbitGraph {
       const grow = motion ? Math.min(1, (time - (l.born || 0)) / 500) : 1;
       const ex = s.x + (t.x - s.x) * grow, ey = s.y + (t.y - s.y) * grow;
       if (hot) {
-        ctx.strokeStyle = "rgba(74,222,128,.9)"; ctx.shadowColor = "rgba(74,222,128,.8)"; ctx.shadowBlur = 8;
+        ctx.strokeStyle = "rgba(56,200,255,.9)"; ctx.shadowColor = "rgba(56,200,255,.8)"; ctx.shadowBlur = 8;
         ctx.lineWidth = 1.5 * line;
       } else {
         ctx.shadowBlur = 0;
@@ -217,8 +217,8 @@ class OrbitGraph {
         const phase = ((time / 1000) * speed + (l.seed || 0)) % 1;
         const from = hot && t.id === this.selected ? t : s, to = from === s ? t : s;
         const px = from.x + (to.x - from.x) * phase, py = from.y + (to.y - from.y) * phase;
-        ctx.fillStyle = hot ? "#bbf7d0" : "rgba(250,204,21,.9)";
-        ctx.shadowColor = hot ? "#4ade80" : "#facc15"; ctx.shadowBlur = 8;
+        ctx.fillStyle = hot ? "#cdf3ff" : "rgba(250,204,21,.9)";
+        ctx.shadowColor = hot ? "#38c8ff" : "#facc15"; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.arc(px, py, (hot ? 1.8 : 1.6) * line * Math.max(1, k * 0.8), 0, Math.PI * 2); ctx.fill();
       }
       ctx.shadowBlur = 0;
@@ -251,7 +251,7 @@ class OrbitGraph {
       if (n.pulse && motion) {
         for (const shift of [0, 0.5]) {
           const phase = ((time / 1300) + shift) % 1;
-          ctx.strokeStyle = `rgba(74,222,128,${0.9 * (1 - phase)})`;
+          ctx.strokeStyle = `rgba(56,200,255,${0.9 * (1 - phase)})`;
           ctx.lineWidth = 2 * line;
           ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 + phase * 26, 0, Math.PI * 2); ctx.stroke();
         }
@@ -268,7 +268,7 @@ class OrbitGraph {
       ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
       if (n.type === "page" && n.status === "queued") {
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#0b0f14"; ctx.fill();
+        ctx.fillStyle = "#07111f"; ctx.fill();
         ctx.setLineDash([2 * line, 2 * line]);
         ctx.strokeStyle = color; ctx.lineWidth = 1.4 * line; ctx.stroke();
         ctx.setLineDash([]);
@@ -348,7 +348,7 @@ class OrbitGraph {
     ctx.fillStyle = "rgba(120,150,170,.10)";
     for (let x = ox; x < width; x += step) for (let y = oy; y < height; y += step) ctx.fillRect(x, y, 1.2, 1.2);
     const glow = ctx.createRadialGradient(width / 2, height * 0.45, 0, width / 2, height * 0.45, Math.max(width, height) * 0.7);
-    glow.addColorStop(0, this.crawling ? "rgba(74,222,128,.07)" : "rgba(74,222,128,.04)");
+    glow.addColorStop(0, this.crawling ? "rgba(56,200,255,.07)" : "rgba(56,200,255,.04)");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
   }
@@ -359,7 +359,7 @@ class OrbitGraph {
     const {ctx} = this, line = 1 / this.view.k;
     ctx.lineWidth = line;
     for (let i = 1; i <= 4; i++) {
-      ctx.strokeStyle = `rgba(74,222,128,${0.07 - i * 0.01})`;
+      ctx.strokeStyle = `rgba(56,200,255,${0.07 - i * 0.01})`;
       ctx.setLineDash(i % 2 ? [] : [3 * line, 6 * line]);
       ctx.beginPath(); ctx.arc(root.x, root.y, i * 110, 0, Math.PI * 2); ctx.stroke();
     }
@@ -367,12 +367,12 @@ class OrbitGraph {
     if (this.crawling && !this.reduced && ctx.createConicGradient) {
       const a = (time / 1000) * 1.4;
       const sweep = ctx.createConicGradient(a, root.x, root.y);
-      sweep.addColorStop(0, "rgba(74,222,128,.16)");
-      sweep.addColorStop(0.09, "rgba(74,222,128,0)");
-      sweep.addColorStop(1, "rgba(74,222,128,0)");
+      sweep.addColorStop(0, "rgba(56,200,255,.16)");
+      sweep.addColorStop(0.09, "rgba(56,200,255,0)");
+      sweep.addColorStop(1, "rgba(56,200,255,0)");
       ctx.fillStyle = sweep;
       ctx.beginPath(); ctx.arc(root.x, root.y, 440, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(74,222,128,.35)";
+      ctx.strokeStyle = "rgba(56,200,255,.35)";
       ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(root.x + Math.cos(a) * 440, root.y + Math.sin(a) * 440); ctx.stroke();
     }
   }
@@ -395,7 +395,7 @@ class OrbitGraph {
       const text = label.length > 34 ? label.slice(0, 33) + "…" : label;
       const offset = this.radius(n) * this.view.k + 15;
       const w = ctx.measureText(text).width;
-      ctx.fillStyle = "rgba(8,12,16,.88)";
+      ctx.fillStyle = "rgba(6,14,28,.9)";
       ctx.strokeStyle = (TYPES[n.type]?.color || "#888") + (important ? "aa" : "55");
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect(x - w / 2 - 6, y + offset - 11, w + 12, 16, 4); ctx.fill(); ctx.stroke();

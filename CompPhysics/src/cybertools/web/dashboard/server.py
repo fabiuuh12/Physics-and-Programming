@@ -1,7 +1,12 @@
 """Loopback HTTP interface for the interactive crawler."""
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
+import ipaddress
 import json
 import re
+import socket
+import ssl
+from urllib.request import Request, urlopen
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
@@ -32,6 +37,63 @@ def market(symbols):
         raise ValueError("Enter one to eight ticker symbols.")
     scout = market_scout()
     return [scout.snapshot(symbol) for symbol in cleaned]
+
+
+HOSTNAME = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.I)
+GEO_URL = "https://ipwho.is/{ip}?fields=success,ip,city,region,country,country_code,latitude,longitude,connection"
+_geo_cache = {}
+
+
+def locate_ip(ip):
+    """Approximate location of a public IP from ipwho.is (cached). Returns None when unknown."""
+    if ip in _geo_cache:
+        return _geo_cache[ip]
+    context = ssl.create_default_context()
+    if not ssl.get_default_verify_paths().cafile and Path("/etc/ssl/cert.pem").is_file():
+        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    try:
+        with urlopen(Request(GEO_URL.format(ip=ip), headers={"User-Agent": "CompPhysicsOrbit"}), timeout=8, context=context) as response:
+            data = json.loads(response.read(100_000))
+    except (OSError, ValueError):
+        return None
+    result = None
+    if data.get("success"):
+        connection = data.get("connection") or {}
+        result = {"lat": data["latitude"], "lon": data["longitude"], "city": data.get("city"), "region": data.get("region"),
+                  "country": data.get("country"), "country_code": data.get("country_code"),
+                  "org": connection.get("org") or connection.get("isp"), "asn": connection.get("asn")}
+    _geo_cache[ip] = result
+    return result
+
+
+def locate_host(host):
+    record = {"host": host}
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        record["error"] = "does not resolve"
+        return record
+    addresses = list(dict.fromkeys(info[4][0] for info in infos))
+    ip = next((a for a in addresses if ":" not in a), addresses[0])
+    record["ip"] = ip
+    if not ipaddress.ip_address(ip).is_global:
+        record["error"] = "private or local address"
+        return record
+    geo = locate_ip(ip)
+    if geo:
+        record.update(geo)
+    else:
+        record["error"] = "location unavailable"
+    return record
+
+
+def geolocate(hosts):
+    """Resolve hosts with the local resolver and place their servers on the map (at most 40)."""
+    cleaned = list(dict.fromkeys(h.strip().lower().rstrip(".") for h in hosts if isinstance(h, str) and h.strip()))
+    if not 1 <= len(cleaned) <= 40 or not all(HOSTNAME.fullmatch(h) for h in cleaned):
+        raise ValueError("Send one to forty host names.")
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return list(pool.map(locate_host, cleaned))
 
 
 def with_entities(emit):
@@ -103,9 +165,12 @@ def serve(crawl, seed, limit, keywords):
 
         def do_GET(self):
             assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+                      "/globe.js": ("globe.js", "text/javascript"), "/mission.js": ("mission.js", "text/javascript"),
                       "/graph.js": ("graph.js", "text/javascript"), "/spider.js": ("spider.js", "text/javascript"),
                       "/reader.js": ("reader.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
-            if self.path == "/inter.ttf":
+            if self.path == "/earth.jpg":
+                self.send_data("image/jpeg", (Path(__file__).resolve().parents[4] / "resources/textures/earth_land_ocean_ice_2048.jpg").read_bytes())
+            elif self.path == "/inter.ttf":
                 self.send_data("font/ttf", (Path(__file__).resolve().parents[4] / "resources/fonts/Inter-Regular.ttf").read_bytes())
             elif self.path in assets:
                 name, mime = assets[self.path]
@@ -121,7 +186,7 @@ def serve(crawl, seed, limit, keywords):
                 self.send_error(404)
 
         def do_POST(self):
-            if self.path not in {"/crawl", "/profile", "/market"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
+            if self.path not in {"/crawl", "/profile", "/market", "/geo"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
                 self.send_error(403)
                 return
             try:
@@ -132,6 +197,9 @@ def serve(crawl, seed, limit, keywords):
                 if self.path == "/profile":
                     result = instagram_profile(crawl, data["username"])
                     self.send_data("application/json", json.dumps(result).encode())
+                    return
+                if self.path == "/geo":
+                    self.send_data("application/json", json.dumps(geolocate(data["hosts"])).encode())
                     return
                 if self.path == "/market":
                     result = market(data["symbols"])

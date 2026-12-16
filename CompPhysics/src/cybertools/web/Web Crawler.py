@@ -126,12 +126,15 @@ def crawl(seed, limit, keywords, emit=None):
         report("status", url=url, status="Fetching")
         time.sleep(delay)
         try:
+            started = time.monotonic()
             with fetch(url) as response:
                 if response.headers.get_content_type() != "text/html":
                     report("status", url=url, status="Skipped non-HTML page")
                     continue
+                html = read_text(response)
+                elapsed = round((time.monotonic() - started) * 1000)
                 page = Page()
-                page.feed(read_text(response))
+                page.feed(html)
                 page.close()
             title = " ".join(" ".join(page.title).split())
             body = " ".join(" ".join(page.words).split())
@@ -147,7 +150,7 @@ def crawl(seed, limit, keywords, emit=None):
                     except ValueError:
                         continue
                 report("page", url=url, title=title, text=body, matches=matches, metadata=page.metadata,
-                       links=list(dict.fromkeys(absolute))[:500])
+                       links=list(dict.fromkeys(absolute))[:500], ms=elapsed, bytes=len(html))
             if not keywords or matches:
                 yield {"url": url, "title": title, "text": body}
         except HTTPError as error:

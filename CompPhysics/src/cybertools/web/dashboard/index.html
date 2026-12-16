@@ -7,13 +7,16 @@
 <link rel="stylesheet" href="/style.css">
 <script defer src="/spider.js"></script>
 <script defer src="/graph.js"></script>
+<script defer src="/globe.js"></script>
 <script defer src="/app.js"></script>
 <script defer src="/reader.js"></script>
+<script defer src="/mission.js"></script>
 </head>
 <body>
 <nav class="rail" aria-label="Views">
   <div class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.5"/><ellipse cx="16" cy="16" rx="13" ry="6" transform="rotate(-28 16 16)"/></svg></div>
-  <button data-view="graph" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="5" r="1.8"/><circle cx="18" cy="18" r="1.8"/><circle cx="5" cy="18" r="1.8"/><path d="M6.4 7.2 10 10.4M17.6 6.3 13.9 10.3M16.6 16.7 13.8 13.6M6.4 16.8 10.1 13.6"/></svg><span>Graph</span></button>
+  <button data-view="mission" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.2 3.6 5 3.6 8s-1.1 5.8-3.6 8c-2.5-2.2-3.6-5-3.6-8s1.1-5.8 3.6-8Z"/></svg><span>Mission</span></button>
+  <button data-view="graph" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="5" r="1.8"/><circle cx="18" cy="18" r="1.8"/><circle cx="5" cy="18" r="1.8"/><path d="M6.4 7.2 10 10.4M17.6 6.3 13.9 10.3M16.6 16.7 13.8 13.6M6.4 16.8 10.1 13.6"/></svg><span>Graph</span></button>
   <button data-view="reader" aria-pressed="false"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="3.2" ry="4"/><circle cx="12" cy="8.6" r="2.2"/><path d="M9.3 12 4 9l-1-3M9 14.5 3.5 14 2 17M9.6 16.8 5 20M14.7 12 20 9l1-3M15 14.5l5.5-.5 1.5 3M14.4 16.8 19 20"/></svg><span>Reader</span></button>
   <button data-view="entities" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Entities</span><b id="entityBadge" class="badge" hidden></b></button>
   <button data-view="sources" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg><span>Sources</span></button>
@@ -36,7 +39,33 @@
   </header>
 
   <main>
-    <section id="view-graph" class="view graph-view">
+    <section id="view-mission" class="view mission-view">
+      <div class="mcol mleft">
+        <article class="mpanel target-card" id="mTarget"></article>
+        <article class="mpanel" id="mPass"></article>
+      </div>
+      <article class="mpanel globe-panel">
+        <div class="globe-head"><div><h2 id="mGlobeTitle">Global view</h2><p id="mGlobeSub"></p></div>
+          <div class="gkey"><span><i class="k-target"></i>Target server</span><span><i class="k-host"></i>Linked hosts</span><span><i class="k-sat"></i>Crawler orbit</span></div></div>
+        <div id="mGlobe" class="globe"></div>
+        <div class="globe-tools"><button id="mZoomIn" aria-label="Zoom in">+</button><button id="mZoomOut" aria-label="Zoom out">−</button><button id="mFocus" title="Focus on the target">⌖</button></div>
+        <p class="globe-hint">Drag to rotate · scroll to zoom · double-click to spin</p>
+      </article>
+      <div class="mcol mright">
+        <article class="mpanel">
+          <div class="tabs" id="mTelemetryTabs"><button data-tab="crawl" aria-pressed="true">Crawl</button><button data-tab="content" aria-pressed="false">Content</button><button data-tab="network" aria-pressed="false">Network</button></div>
+          <div id="mTelemetryBody" class="tbody"></div>
+        </article>
+        <article class="mpanel" id="mComm"></article>
+      </div>
+      <article class="mpanel mpages"><h3>Page passes <small>latest first</small></h3>
+        <table><thead><tr><th>UTC</th><th>Path</th><th>Resp.</th><th>Status</th></tr></thead><tbody id="mPagesBody"></tbody></table></article>
+      <article class="mpanel mintel"><h3>Intelligence</h3><div id="mIntelBody"></div></article>
+      <article class="mpanel mstatus"><h3>Mission status</h3><div class="steps" id="mSteps"></div><h3>Recent events</h3><div id="mEvents" class="events"></div></article>
+      <div class="ticker" id="mTicker"><span class="tlabel">MARKETS</span><span class="muted">Loading quotes…</span></div>
+    </section>
+
+    <section id="view-graph" class="view graph-view" hidden>
       <div class="stage">
         <canvas id="graph" aria-label="Entity graph. Select a node to inspect it."></canvas>
         <div class="hud stats" id="stats"></div>
@@ -50,7 +79,7 @@
         <div class="hud legend" id="legend" aria-label="Entity types (click to hide or show)"></div>
         <div class="empty" id="empty">
           <svg viewBox="0 0 160 160" aria-hidden="true">
-            <defs><radialGradient id="core"><stop offset="0" stop-color="#dcfce7"/><stop offset=".4" stop-color="#4ade80"/><stop offset="1" stop-color="#14532d"/></radialGradient></defs>
+            <defs><radialGradient id="core"><stop offset="0" stop-color="#e0f2fe"/><stop offset=".4" stop-color="#38c8ff"/><stop offset="1" stop-color="#0b3554"/></radialGradient></defs>
             <circle class="ring r1" cx="80" cy="80" r="30"/><circle class="ring r2" cx="80" cy="80" r="52"/><circle class="ring r3" cx="80" cy="80" r="74"/>
             <circle class="core" cx="80" cy="80" r="9" fill="url(#core)"/>
             <g class="orbit o1"><circle cx="110" cy="80" r="3.5" fill="#60a5fa"/></g>

@@ -8,7 +8,7 @@ const SPIDER_LEGS = [ // [hip angle, rest angle, reach] relative to the heading,
 const GROUP_A = new Set([0, 2, 5, 7]);
 
 class Spider {
-  constructor({scale = 1, color = "#4ade80", glow = "rgba(74,222,128,.55)"} = {}) {
+  constructor({scale = 1, color = "#5ee7ff", glow = "rgba(56,200,255,.6)"} = {}) {
     this.scale = scale;
     this.color = color;
     this.glow = glow;
@@ -148,7 +148,7 @@ class Spider {
     ctx.save();
     ctx.translate(cx - fx * 14 * s, cy - fy * 14 * s);
     ctx.rotate(this.heading);
-    ctx.fillStyle = "#07130d"; ctx.lineWidth = 1.8 * s;
+    ctx.fillStyle = "#06142a"; ctx.lineWidth = 1.8 * s;
     ctx.beginPath(); ctx.ellipse(0, 0, 12 * s, 8.5 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = this.color; ctx.globalAlpha *= 0.55; ctx.lineWidth = 1 * s;
@@ -162,7 +162,7 @@ class Spider {
     ctx.shadowBlur = 0;
     ctx.strokeStyle = this.color; ctx.lineWidth = 1.4 * s;
     ctx.beginPath(); ctx.moveTo(6 * s, -2.2 * s); ctx.lineTo(10 * s, -2.8 * s); ctx.moveTo(6 * s, 2.2 * s); ctx.lineTo(10 * s, 2.8 * s); ctx.stroke();
-    ctx.fillStyle = "#04110a";
+    ctx.fillStyle = "#031022";
     for (const [ex, ey, r] of [[4.2, -2.2, 1.2], [4.2, 2.2, 1.2], [2.4, -3.4, 0.8], [2.4, 3.4, 0.8]]) {
       ctx.beginPath(); ctx.arc(ex * s, ey * s, r * s, 0, Math.PI * 2); ctx.fill();
     }
