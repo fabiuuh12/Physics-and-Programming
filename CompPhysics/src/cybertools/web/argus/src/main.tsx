@@ -5,6 +5,7 @@ import { Stage } from "./stage";
 import { locate, openPDF, pdfPage, webPage } from "./documents";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "./style.css";
+import { Clock, Telemetry } from "./Telemetry";
 
 type Mode = "Playground" | "PDF reader" | "Web crawl";
 type Page = { title: string; text: string; url: string };
@@ -33,6 +34,17 @@ function App() {
     session = useRef(0),
     revision = useRef(0),
     finished = useRef(false);
+  const [events, setEvents] = useState<{ time: string; message: string }[]>([]);
+  const log = (message: string) =>
+    setEvents((previous) =>
+      [
+        { time: new Date().toISOString().slice(11, 19), message },
+        ...previous,
+      ].slice(0, 20),
+    );
+  useEffect(() => {
+    log(status);
+  }, [status]);
   const next = useRef<() => void>(() => {});
   useEffect(() => {
     stage.current = new Stage(
@@ -170,10 +182,19 @@ function App() {
   return (
     <>
       <header>
-        <strong>◉ ARGUS</strong>
-        <span>Spider laboratory</span>
+        <b className="mission-icon">⌖</b>
+        <b>Mission Control</b>
+        <span className="online">● LOCAL</span>
+        <Clock />
       </header>
       <nav aria-label="Workspace">
+        <div className="brand">
+          <i aria-hidden="true">◍</i>
+          <div>
+            <strong>ARGUS</strong>
+            <small>Crawl operations</small>
+          </div>
+        </div>
         {(["Playground", "PDF reader", "Web crawl"] as Mode[]).map((name) => (
           <button
             key={name}
@@ -191,116 +212,132 @@ function App() {
               );
             }}
           >
+            <i aria-hidden="true">
+              {{ Playground: "◎", "PDF reader": "▤", "Web crawl": "⌘" }[name]}
+            </i>
             {name}
           </button>
         ))}
+        <div className="station">
+          <span>●</span> Local station
+          <br />
+          <small>Browser workspace</small>
+        </div>
       </nav>
       <main>
-        <section className="controls">
-          <h1>{mode === "Playground" ? "Spider playground" : mode}</h1>
-          {mode !== "Playground" && (
-            <label>
-              Highlight term
-              <input
-                value={term}
-                placeholder="Optional keyword"
-                onChange={(e) => {
-                  highlightTerm.current = e.target.value;
-                  setTerm(e.target.value);
-                }}
-                onBlur={() => {
-                  if (total) void display(pageIndex.current);
-                }}
-              />
-            </label>
-          )}
-          {mode === "PDF reader" && (
-            <label>
-              Document
-              <input
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void read(file);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          )}
-          {mode === "Web crawl" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                crawl();
-              }}
-            >
+        <aside>
+          <Telemetry stage={stage} paused={paused} />
+          <section className="controls panel">
+            <h2>Playback control</h2>
+            {mode !== "Playground" && (
               <label>
-                Starting URL
+                Highlight term
                 <input
-                  required
-                  type="url"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
+                  value={term}
+                  placeholder="Optional keyword"
+                  onChange={(e) => {
+                    highlightTerm.current = e.target.value;
+                    setTerm(e.target.value);
+                  }}
+                  onBlur={() => {
+                    if (total) void display(pageIndex.current);
+                  }}
                 />
               </label>
-              <button>Launch crawl</button>
-            </form>
-          )}
-          <div className="rule" />
-          <label>
-            Animation speed <output>{speed}×</output>
-            <input
-              aria-label="Animation speed"
-              type="range"
-              min=".25"
-              max="3"
-              step=".25"
-              value={speed}
-              onChange={(e) => setSpeed(+e.target.value)}
-            />
-          </label>
-          <label className="inline">
-            Skeleton color
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-          </label>
-          <button onClick={() => setPaused(!paused)}>
-            {paused ? "Resume" : "Pause"}
-          </button>
-          {total > 0 && (
-            <div className="pager">
-              <button
-                disabled={index === 0}
-                onClick={() => void display(index - 1)}
+            )}
+            {mode === "PDF reader" && (
+              <label>
+                Document
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void read(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            )}
+            {mode === "Web crawl" && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  crawl();
+                }}
               >
-                Previous
-              </button>
-              <output>
-                {index + 1}/{total}
-              </output>
-              <button
-                disabled={index + 1 >= total}
-                onClick={() => void display(index + 1)}
-              >
-                Next
-              </button>
-            </div>
-          )}
-          <p role="status">{status}</p>
-          {current && (
-            <section>
-              <small>Extraction {counter}</small>
-              <p>{current}</p>
-            </section>
-          )}
-        </section>
-        <section className="instrument">
+                <label>
+                  Starting URL
+                  <input
+                    required
+                    type="url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                  />
+                </label>
+                <button>Launch crawl</button>
+              </form>
+            )}
+
+            <label>
+              Animation speed <output>{speed}×</output>
+              <input
+                aria-label="Animation speed"
+                type="range"
+                min=".25"
+                max="3"
+                step=".25"
+                value={speed}
+                onChange={(e) => setSpeed(+e.target.value)}
+              />
+            </label>
+            <label className="inline">
+              Skeleton color
+              <input
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+              />
+            </label>
+            <button onClick={() => setPaused(!paused)}>
+              {paused ? "Resume" : "Pause"}
+            </button>
+            {total > 0 && (
+              <div className="pager">
+                <button
+                  disabled={index === 0}
+                  onClick={() => void display(index - 1)}
+                >
+                  Previous
+                </button>
+                <output>
+                  {index + 1}/{total}
+                </output>
+                <button
+                  disabled={index + 1 >= total}
+                  onClick={() => void display(index + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+
+            {current && (
+              <section>
+                <small>Extraction {counter}</small>
+                <p>{current}</p>
+              </section>
+            )}
+          </section>
+        </aside>
+        <section className="instrument panel">
           <div className="heading">
-            <h2>{title}</h2>
+            <div>
+              <small>
+                {mode === "Playground" ? "Spider playground" : mode}
+              </small>
+              <h1>{mode === "Playground" ? "ARGUS Spider" : title}</h1>
+            </div>
             <small>
               {paused
                 ? "Paused"
@@ -309,23 +346,73 @@ function App() {
                   : "Document view"}
             </small>
           </div>
-          <div className="stage">
+          <div
+            className={"stage " + (mode === "Playground" ? " planetary" : "")}
+          >
+            {mode === "Playground" && (
+              <div className="scene" aria-hidden="true">
+                <div className="globe" />
+                <div className="orbit-line" />
+              </div>
+            )}
             <div
               className="pane"
               ref={pane}
               onPointerDown={(e) => {
                 if (mode !== "Playground") return;
                 const box = e.currentTarget.getBoundingClientRect();
-                stage.current!.walk({
-                  x: e.clientX - box.left + e.currentTarget.scrollLeft,
-                  y: e.clientY - box.top + e.currentTarget.scrollTop,
-                });
+                const x = e.clientX - box.left + e.currentTarget.scrollLeft;
+                const y = e.clientY - box.top + e.currentTarget.scrollTop;
+                stage.current!.walk({ x, y });
+                log(
+                  "Destination set · " +
+                    Math.round(x) +
+                    ", " +
+                    Math.round(y) +
+                    " px",
+                );
               }}
             >
               <div ref={paper} />
             </div>
             <canvas ref={overlay} aria-label="Procedural eight-legged spider" />
           </div>
+        </section>
+        <section className="panel activity">
+          <h2>
+            Recent events <small>UTC</small>
+          </h2>
+          <ol>
+            {events.map((entry, i) => (
+              <li key={i}>
+                <time>{entry.time}</time>
+                <span>{entry.message}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section className="panel imagery">
+          <h2>Surface imagery</h2>
+          <div className="image-strip" />
+          <a
+            href="https://science.nasa.gov/resource/blue-marble-2002/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Western hemisphere · NASA Blue Marble ↗
+          </a>
+        </section>
+        <section className="panel report">
+          <h2>Mission status</h2>
+          <dl>
+            <dt>Workspace</dt>
+            <dd>{mode}</dd>
+            <dt>Animation</dt>
+            <dd>{paused ? "Paused" : "Running"}</dd>
+            <dt>Pages loaded</dt>
+            <dd>{total}</dd>
+          </dl>
+          <p role="status">{status}</p>
         </section>
       </main>
     </>
