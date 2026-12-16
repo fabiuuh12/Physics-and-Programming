@@ -165,3 +165,39 @@ fetch("/config").then(response => response.json()).then(config => {
   byId("limit").value = config.limit;
   byId("start").disabled = false;
 }).catch(() => { byId("state").textContent = "Could not load crawl settings"; });
+
+function showProfile(show) {
+  byId("crawlView").hidden = show;
+  byId("profileView").hidden = !show;
+  byId("profileTab").setAttribute("aria-pressed", String(show));
+  byId("crawlTab").setAttribute("aria-pressed", String(!show));
+  if (show) byId("handle").focus();
+}
+byId("profileTab").onclick = () => showProfile(true);
+byId("crawlTab").onclick = () => showProfile(false);
+if (location.hash === "#username") showProfile(true);
+
+byId("profileForm").onsubmit = async event => {
+  event.preventDefault();
+  const panel = byId("profileResult");
+  const username = byId("handle").value.trim();
+  panel.textContent = "Checking Instagram…";
+  byId("lookup").disabled = true;
+  try {
+    const response = await fetch("/profile", {method:"POST", body:JSON.stringify({username})});
+    if (!response.ok) throw new Error("Lookup failed (" + response.status + ").");
+    const profile = await response.json();
+    const link = element("a", "Open @" + profile.handle + " on Instagram ↗");
+    link.href = profile.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    panel.replaceChildren(element("h2", profile.title || "@" + profile.handle),
+      element("p", profile.status));
+    if (profile.description) panel.append(element("p", profile.description));
+    panel.append(link);
+  } catch (error) {
+    panel.textContent = error.message;
+  } finally {
+    byId("lookup").disabled = false;
+  }
+};

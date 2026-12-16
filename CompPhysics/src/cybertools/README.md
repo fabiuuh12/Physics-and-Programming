@@ -42,3 +42,5 @@ python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --dashboard
 ```
 
 Press **Launch crawl** to explore the built-in aeronautics sample, or enter a public starting URL and your own keywords. Each edge records the first link or redirect through which the crawler discovered a page. Select a node to inspect its trail, highlighted passages, extracted text and original source. The local server prints its address and stops with Ctrl+C. Each new run replaces the previous map.
+
+Select **Username lookup** in the dashboard and enter an Instagram handle, with or without the leading @. Orbit checks the public profile page using the crawler's robots.txt and HTTPS settings. The result includes a direct link and any identifiable profile metadata Instagram serves. A restricted or unavailable response leaves account existence unconfirmed.

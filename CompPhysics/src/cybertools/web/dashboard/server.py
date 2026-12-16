@@ -1,5 +1,6 @@
 """Loopback HTTP interface for the interactive crawler."""
 import json
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
@@ -15,6 +16,32 @@ SAMPLE = {
     "structures": ("Flight structures", "The team tests lightweight airframes.", []),
     "engineer": ("Propulsion test engineer", "The propulsion test engineer designs experiments for electric thrusters.", []),
 }
+
+
+def instagram_profile(crawl, raw_handle):
+    handle = raw_handle.strip().removeprefix("@").lower()
+    if not re.fullmatch(r"[a-z0-9._]{1,30}", handle, re.ASCII):
+        raise ValueError("Enter an Instagram username of 1–30 letters, digits, periods or underscores.")
+    url = f"https://www.instagram.com/{handle}/"
+    result = {"url": url, "handle": handle, "status": "Instagram did not provide public profile details."}
+
+    def observe(event):
+        if event["kind"] == "status" and event["status"] != "Fetching":
+            result["status"] = f'Profile unavailable to Orbit ({event["status"]}).'
+        if event["kind"] == "page":
+            meta = event["metadata"]
+            title = meta.get("og:title") or event["title"]
+            mentions_handle = re.search(rf"@{re.escape(handle)}(?![a-z0-9._])", title, re.I)
+            if mentions_handle or meta.get("og:url", "").lower().rstrip("/") == url.rstrip("/"):
+                result.update(status="Public profile metadata", title=title,
+                              description=meta.get("og:description") or meta.get("description", ""))
+
+    try:
+        for _ in crawl(url, 1, [], observe):
+            pass
+    except (OSError, ValueError, LookupError) as error:
+        result["status"] = f"Profile lookup unavailable. {error}"
+    return result
 
 
 def serve(crawl, seed, limit, keywords):
@@ -45,7 +72,7 @@ def serve(crawl, seed, limit, keywords):
                 self.send_error(404)
 
         def do_POST(self):
-            if self.path != "/crawl" or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
+            if self.path not in {"/crawl", "/profile"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
                 self.send_error(403)
                 return
             try:
@@ -53,6 +80,10 @@ def serve(crawl, seed, limit, keywords):
                 if not 0 < length <= 8192:
                     raise ValueError()
                 data = json.loads(self.rfile.read(length))
+                if self.path == "/profile":
+                    result = instagram_profile(crawl, data["username"])
+                    self.send_data("application/json", json.dumps(result).encode())
+                    return
                 url = urldefrag(data["url"].strip()).url
                 maximum = int(data["limit"])
                 words = [w.strip() for w in data["keywords"].split(",") if w.strip()]

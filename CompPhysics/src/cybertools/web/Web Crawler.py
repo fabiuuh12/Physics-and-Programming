@@ -31,11 +31,17 @@ class Page(HTMLParser):
         self.hidden = None
         self.in_title = False
         self.base = None
+        self.metadata = {}
 
     def handle_starttag(self, tag, attrs):
         if self.hidden:
             return
-        href = dict(attrs).get("href")
+        attributes = dict(attrs)
+        href = attributes.get("href")
+        if tag == "meta":
+            key = attributes.get("property") or attributes.get("name")
+            if key in {"og:title", "og:description", "description", "og:url"}:
+                self.metadata[key] = attributes.get("content") or ""
         if tag in {"script", "style", "noscript", "template"}:
             self.hidden = tag
         elif tag == "title":
@@ -126,7 +132,7 @@ def crawl(seed, limit, keywords, emit=None):
             body = " ".join(" ".join(page.words).split())
             searchable = (title + " " + body).casefold()
             matches = [word for word in keywords if word.casefold() in searchable]
-            report("page", url=url, title=title, text=body, matches=matches)
+            report("page", url=url, title=title, text=body, matches=matches, metadata=page.metadata)
             if not keywords or matches:
                 yield {"url": url, "title": title, "text": body}
             links = page.links
