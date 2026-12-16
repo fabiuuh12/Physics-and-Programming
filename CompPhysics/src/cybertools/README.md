@@ -34,3 +34,11 @@ python3 "CompPhysics/src/cybertools/web/Web Crawler.py" https://www.nasa.gov/aer
 ```
 
 Each line contains the source URL, page title and extracted text. Repeat `--keyword` to match any of several terms, or omit it to collect every HTML page visited. The crawler follows links from unmatched pages too. It stays on the starting origin, consults robots.txt and waits at least one second between requests. The limit counts page requests, including redirects. It reads server-supplied HTML, so listings loaded by JavaScript and live market feeds require another data source.
+
+Open the live discovery map from the repository root:
+
+```sh
+python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --dashboard
+```
+
+Press **Launch crawl** to explore the built-in aeronautics sample, or enter a public starting URL and your own keywords. Each edge records the first link or redirect through which the crawler discovered a page. Select a node to inspect its trail, highlighted passages, extracted text and original source. The local server prints its address and stops with Ctrl+C. Each new run replaces the previous map.

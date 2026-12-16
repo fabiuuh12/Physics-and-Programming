@@ -67,7 +67,11 @@ def read_text(response):
     return data.decode(response.headers.get_content_charset() or "utf-8", errors="replace")
 
 
-def crawl(seed, limit, keywords):
+def crawl(seed, limit, keywords, emit=None):
+    def report(kind, **data):
+        if emit:
+            emit({"kind": kind, **data})
+
     site = origin(seed)
     opener = build_opener(ManualRedirect())
 
@@ -88,18 +92,22 @@ def crawl(seed, limit, keywords):
     if rate and rate.requests:
         delay = max(delay, rate.seconds / rate.requests)
 
+    report("found", url=seed, parent=None)
     queue = deque([seed])
     seen = {seed}
     attempts = 0
     while queue and attempts < limit:
         url = queue.popleft()
         if not rules.can_fetch(AGENT, url):
+            report("status", url=url, status="Excluded by robots.txt")
             continue
         attempts += 1
+        report("status", url=url, status="Fetching")
         time.sleep(delay)
         try:
             with fetch(url) as response:
                 if response.headers.get_content_type() != "text/html":
+                    report("status", url=url, status="Skipped non-HTML page")
                     continue
                 page = Page()
                 page.feed(read_text(response))
@@ -107,23 +115,30 @@ def crawl(seed, limit, keywords):
             title = " ".join(" ".join(page.title).split())
             body = " ".join(" ".join(page.words).split())
             searchable = (title + " " + body).casefold()
-            if not keywords or any(word.casefold() in searchable for word in keywords):
+            matches = [word for word in keywords if word.casefold() in searchable]
+            report("page", url=url, title=title, text=body, matches=matches)
+            if not keywords or matches:
                 yield {"url": url, "title": title, "text": body}
             links = page.links
             base = urljoin(url, page.base or "")
         except HTTPError as error:
             with error:
                 if error.code in {301, 302, 303, 307, 308} and error.headers.get("Location"):
+                    report("status", url=url, status="Redirected")
                     links = [error.headers["Location"]]
                     base = url
                 else:
+                    report("status", url=url, status=str(error))
                     print(f"{url}: {error}", file=sys.stderr)
                     if error.code in {429, 503}:
                         break
                     continue
         except (OSError, ValueError, LookupError) as error:
+            report("status", url=url, status=str(error))
             print(f"{url}: {error}", file=sys.stderr)
             continue
+        if attempts >= limit:
+            break
         for link in links:
             try:
                 target = urldefrag(urljoin(base, link)).url
@@ -133,18 +148,27 @@ def crawl(seed, limit, keywords):
                 continue
             seen.add(target)
             queue.append(target)
+            report("found", url=target, parent=url)
             if len(queue) >= limit - attempts:
                 break
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url", help="starting page")
+    parser.add_argument("--dashboard", action="store_true", help="open the local crawl dashboard")
+    parser.add_argument("url", nargs="?", help="starting page")
     parser.add_argument("--limit", type=int, default=20, help="maximum page requests (default 20)")
     parser.add_argument("--keyword", action="append", default=[], help="save matches for any supplied keyword")
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("--limit must be positive")
+    if args.dashboard:
+        sys.dont_write_bytecode = True
+        from dashboard.server import serve
+        serve(crawl, args.url, args.limit, args.keyword)
+        return
+    if not args.url:
+        parser.error("provide a starting URL or use --dashboard")
     try:
         for record in crawl(urldefrag(args.url).url, args.limit, args.keyword):
             print(json.dumps(record, ensure_ascii=False), flush=True)
