@@ -17,6 +17,8 @@ from . import footprint, security
 from .entities import extract
 
 ASSETS = Path(__file__).parent
+# Browsers send any *.localhost name to this machine, so the console gets a readable, stable address.
+NAME, PORT = "orbit.localhost", 7777
 SCOUT_PATH = Path(__file__).resolve().parents[3] / "trading" / "market_scout.py"
 TICKER = re.compile(r"[A-Z0-9.^=-]{1,12}")
 _scout = None
@@ -211,7 +213,9 @@ def serve(crawl, seed, limit, keywords):
                 footprint.scan_lock.release()
 
         def do_POST(self):
-            if self.path not in {"/crawl", "/footprint", "/market", "/geo", "/ticker", "/security", "/sentiment"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
+            host = self.headers.get("Host")
+            if (self.path not in {"/crawl", "/footprint", "/market", "/geo", "/ticker", "/security", "/sentiment"}
+                    or host not in hosts or self.headers.get("Origin") != "http://" + host):
                 self.send_error(403)
                 return
             try:
@@ -274,10 +278,17 @@ def serve(crawl, seed, limit, keywords):
             finally:
                 active.release()
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-        address = f"http://127.0.0.1:{server.server_port}"
-        print(f"Crawl dashboard at {address}", flush=True)
-        webbrowser.open(address)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:  # the usual port is taken: use any free one
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    with server:
+        port = server.server_port
+        address = f"http://127.0.0.1:{port}"   # used by the crawler for the built-in sample
+        friendly = f"http://{NAME}:{port}"
+        hosts = {f"{NAME}:{port}", f"localhost:{port}", f"127.0.0.1:{port}"}
+        print(f"Crawl dashboard at {friendly}  (or {address})", flush=True)
+        webbrowser.open(friendly)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

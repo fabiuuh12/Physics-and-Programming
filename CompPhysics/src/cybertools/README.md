@@ -43,7 +43,7 @@ Open the crawler's interface from the repository root:
 python3 "CompPhysics/src/cybertools/web/Web Crawler.py" --dashboard
 ```
 
-The local server prints its address, opens your browser, and stops with Ctrl+C. ORBIT combines OSINT crawling, a security toolkit and market data in one console. Enter a target URL, optional keywords and a page budget, then press **Launch crawl**. The default URL crawls a built-in sample site that contains one of each entity type.
+The local server opens your browser at http://orbit.localhost:7777 and stops with Ctrl+C. Chrome, Edge and Firefox send any `.localhost` name to your own computer without setup; in Safari, use http://127.0.0.1:7777 (also printed). If port 7777 is taken, the server picks a free port and prints it. ORBIT combines OSINT crawling, a security toolkit and market data in one console. Enter a target URL, optional keywords and a page budget, then press **Launch crawl**. The default URL crawls a built-in sample site that contains one of each entity type.
 
 | View | What it shows |
 | --- | --- |
