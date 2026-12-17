@@ -93,7 +93,12 @@ def crawl(seed, limit, keywords, emit=None):
     if (sys.platform == "darwin" and not paths.cafile and not paths.capath
             and "SSL_CERT_FILE" not in os.environ and "SSL_CERT_DIR" not in os.environ
             and Path("/etc/ssl/cert.pem").is_file()):
-        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+        # certifi's bundle when available: macOS's /etc/ssl/cert.pem can lack newer roots.
+        try:
+            import certifi
+            context.load_verify_locations(cafile=certifi.where())
+        except ImportError:
+            context.load_verify_locations(cafile="/etc/ssl/cert.pem")
     opener = build_opener(ManualRedirect(), HTTPSHandler(context=context))
 
     def fetch(url):

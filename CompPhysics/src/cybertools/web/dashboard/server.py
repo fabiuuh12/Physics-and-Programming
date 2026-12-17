@@ -51,9 +51,7 @@ def locate_ip(ip):
     """Approximate location of a public IP from ipwho.is (cached). Returns None when unknown."""
     if ip in _geo_cache:
         return _geo_cache[ip]
-    context = ssl.create_default_context()
-    if not ssl.get_default_verify_paths().cafile and Path("/etc/ssl/cert.pem").is_file():
-        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    context = security.tls_context()
     try:
         with urlopen(Request(GEO_URL.format(ip=ip), headers={"User-Agent": "CompPhysicsOrbit"}), timeout=8, context=context) as response:
             data = json.loads(response.read(100_000))
@@ -155,7 +153,7 @@ def serve(crawl, seed, limit, keywords):
                       "/security.js": ("security.js", "text/javascript"), "/board.js": ("board.js", "text/javascript"),
                       "/fx.js": ("fx.js", "text/javascript"),
                       "/packets.js": ("packets.js", "text/javascript"), "/favicon.svg": ("favicon.svg", "image/svg+xml"), "/footprint.js": ("footprint.js", "text/javascript"),
-                      "/motion.js": ("motion.js", "text/javascript"),
+                      "/motion.js": ("motion.js", "text/javascript"), "/hunt.js": ("hunt.js", "text/javascript"),
                       "/favicon.ico": ("favicon.svg", "image/svg+xml")}
             if self.path == "/earth.jpg":
                 self.send_data("image/jpeg", (Path(__file__).resolve().parents[4] / "resources/textures/earth_land_ocean_ice_2048.jpg").read_bytes())

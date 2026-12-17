@@ -70,6 +70,18 @@ The scan requires confirming that the username is yours or your organisation's. 
 
 A site's answer is **found** or **not registered** only when the page matches that site's detection rule, and each rule is tested both ways before it is trusted: "found" only counts if the site does not also report a random unused name as taken, and "not registered" only counts if the site still recognises one of its known accounts (sites that put every profile behind a login, such as Instagram and X, would otherwise report every name as free). Sites that time out or refuse the first request get one slower retry at the end. Everything else is **unverified**: open those links to check by hand. The scan only asks whether a profile page exists; it does not read or store anything from the profiles.
 
+### Hunt
+
+**Hunt** (lime in the rail) organises authorised testing: bug bounty programs and lab machines such as Hack The Box. Everything is stored in your browser's local storage; **Export everything** saves a JSON backup and **Import JSON** restores it.
+
+- **Programs & scope.** Add a program (platform, page, rules to remember) and paste its in-scope and out-of-scope lists, one per line: `example.com` (that host only), `*.example.com` (its subdomains), IPv4 addresses, CIDR ranges or URLs. Out-of-scope rules always win, and anything not listed counts as out of scope. Unrecognised lines are underlined. The header shows the active program and checks any target as you type.
+- **Scope guard.** While it is on, every tool that sends traffic to a target's own servers (site audit headers and TLS, tech fingerprint, port check, crawls, Recon's web check) refuses targets outside the active program's scope and says which rule decided it. Lookups in third-party sources (certificate logs, public DNS, the Internet Archive, registries, the NVD) don't touch the target, so they are allowed. Lab machine IPs and localhost are always allowed.
+- **Recon.** For the active program: names from certificate-transparency logs, sorted by scope (staging- and admin-looking names flagged), DNS resolution and network owner for up to 100 in-scope hosts, and the domain's archive history. If the program allows automated requests, it can also send one HTTPS request per in-scope host to read its status, title and technologies. Out-of-scope names are listed but never contacted. Each row links to the site audit, Wayback history or a new finding; results export as CSV.
+- **Boxes.** One card per lab machine (IP, hostname, OS, difficulty, platform) with a Recon → Foothold → User → Root progress track and user and root flags. Paste or open your own nmap output (normal `-oN`, grepable `-oG` or XML `-oX`) to fill in the services. **Known CVEs** searches the NVD for each product and version, ranking actively exploited ones (CISA KEV) first. The box also keeps notes and credentials (local only), copies the `/etc/hosts` line, and exports a Markdown write-up.
+- **Findings.** Write up each issue with a CVSS 3.1 calculator (live score, severity and vector string), weakness (common CWEs suggested), asset (checked against scope), summary, steps to reproduce, impact, fix and status. **Copy report** gives Markdown ready for HackerOne, Bugcrowd or Intigriti.
+
+The command palette has Hunt commands too: `scope app.example.com`, `box <name>`, `new finding` and `recon`.
+
 ### Security toolkit
 
 | Tool | What it does | Where data comes from |

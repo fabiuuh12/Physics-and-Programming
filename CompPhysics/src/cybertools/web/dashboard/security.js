@@ -104,6 +104,9 @@ const security = (() => {
   const hostOf = value => { try { return new URL(value).hostname; } catch { return value; } };
 
   async function call(tool, params = {}) {
+    // The active bug bounty program's scope guard (Hunt) vets targets before anything is sent.
+    const stop = params.target && typeof hunt !== "undefined" ? hunt.guard(params.target, tool) : null;
+    if (stop) throw new Error(stop);
     const response = await fetch("/security", {method: "POST", body: JSON.stringify({tool, ...params})});
     let data = null;
     try { data = await response.json(); } catch { /* not JSON */ }

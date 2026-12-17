@@ -293,3 +293,13 @@ def test_footprint_distrusts_sites_that_report_every_name_as_taken(monkeypatch):
     monkeypatch.setattr(footprint, "check_site",
                         lambda s, name, timeout=8: {"site": s["name"], "state": "free" if name.startswith("zq") else "found"})
     assert footprint.checked(site, "someone")["state"] == "found"
+
+
+def test_tls_context_prefers_certifi_when_python_has_no_ca_bundle(monkeypatch):
+    certifi = pytest.importorskip("certifi")
+    import ssl
+    paths = ssl.get_default_verify_paths()
+    monkeypatch.setattr(ssl, "get_default_verify_paths", lambda: paths._replace(cafile=None))
+    assert security._ca_file() == certifi.where()
+    monkeypatch.setattr(ssl, "get_default_verify_paths", lambda: paths._replace(cafile="/some/bundle.pem"))
+    assert security._ca_file() is None

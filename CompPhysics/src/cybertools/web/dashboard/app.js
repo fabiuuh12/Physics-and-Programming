@@ -273,6 +273,8 @@ async function crawl(url, keywords, limit, origin = null) {
 
 $("crawlForm").onsubmit = event => {
   event.preventDefault();
+  const stop = hunt.guard($("url").value.trim(), "crawl");
+  if (stop) { logEvent(stop); return; }
   if ($("view-mission").hidden && $("view-graph").hidden) showView("mission");
   crawl($("url").value.trim(), $("keywords").value, $("limit").value);
 };
@@ -471,6 +473,7 @@ function showViewHooks(name) {
   if (name === "mission") mission.shown();
   if (name === "markets") { board.shown(); if (!lastMarket.length) loadMarkets(); }
   if (name === "security") security.shown();
+  if (name === "hunt") hunt.shown();
 }
 for (const button of document.querySelectorAll(".rail button[data-view]")) button.onclick = () => showView(button.dataset.view);
 
@@ -676,6 +679,7 @@ $("cmdOpen").onclick = () => motion.openPalette();
 function registerCommands() {
   const VIEWS = {mission: ["MSN", "#a78bfa", "Globe, telemetry and crawl status"], graph: ["GRF", "#38ff95", "Entity graph of the crawl"],
     reader: ["RDR", "#fb923c", "Watch the spider read each page"], security: ["SEC", "#ff4fd8", "Security toolkit"],
+    hunt: ["HNT", "#a3e635", "Bug bounty programs, recon, boxes and findings"],
     entities: ["ENT", "#facc15", "Everything the crawl extracted"], sources: ["SRC", "#2dd4bf", "Every page the crawl fetched"],
     markets: ["MKT", "#f5f5f5", "Quotes, breadth and headlines"], footprint: ["FPT", "#fb7185", "Where your username is registered"]};
   const title = name => name[0].toUpperCase() + name.slice(1);
@@ -697,6 +701,18 @@ function registerCommands() {
      keywords: "username whatsmyname sherlock", run: arg => { showView("footprint"); footprintView.fill(arg); }},
     {id: "act:quote", title: "Load quotes", hint: "Show ticker symbols in Markets", takes: "Load these symbols", word: "quote", icon: "MKT", color: "#f5f5f5", group: "Action",
      keywords: "markets stocks tickers", run: arg => { showView("markets"); if (arg) { $("symbols").value = arg.toUpperCase(); $("marketForm").requestSubmit(); } }},
+    {id: "act:scope", title: "Check scope", hint: "Is a target inside the active program's scope?", takes: "Check this target", word: "scope", icon: "SCP", color: "#a3e635", group: "Hunt",
+     keywords: "bug bounty in scope", run: arg => {
+       const s = arg && hunt.scopeOf(arg);
+       if (!arg) hunt.show("programs");
+       else if (!s) motion.notify({title: "No active program", body: "Pick one in Hunt to check scope.", tone: "warn"});
+       else motion.notify({title: s.state === "in" ? `${s.host} is in scope` : s.state === "out" ? `${s.host} is out of scope` : `${s.host} isn't listed`,
+                           body: s.rule ? "Rule: " + s.rule : "Anything not listed counts as out of scope.", tone: s.state === "in" ? "ok" : s.state === "out" ? "bad" : "warn"});
+     }},
+    {id: "act:recon", title: "Recon", hint: "Passive recon of the active program's scope", icon: "REC", color: "#a3e635", group: "Hunt", keywords: "subdomains bug bounty", run: () => hunt.show("recon")},
+    {id: "act:box", title: "Open box", hint: "Your lab machines", takes: "Open the box with this name", word: "box", icon: "BOX", color: "#a3e635", group: "Hunt",
+     keywords: "hack the box htb machine", run: arg => arg ? hunt.openBoxNamed(arg) : hunt.show("boxes")},
+    {id: "act:finding", title: "New finding", hint: "Write up a finding with a CVSS score", icon: "FND", color: "#a3e635", group: "Hunt", keywords: "report bug cvss", run: () => hunt.newFinding()},
     {id: "act:export-graph", title: "Export graph as JSON", icon: "JSN", group: "Action", keywords: "download save", run: () => $("exportGraph").click()},
     {id: "act:export-csv", title: "Export entities as CSV", icon: "CSV", group: "Action", keywords: "download save", run: () => $("exportCsv").click()},
   ]);

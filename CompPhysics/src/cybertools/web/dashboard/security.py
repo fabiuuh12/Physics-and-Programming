@@ -40,10 +40,26 @@ SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 
 # ---------------------------------------------------------------- helpers
+def _ca_file() -> str | None:
+    """A CA bundle for Pythons that ship without one (python.org builds on macOS).
+
+    certifi's bundle is preferred: macOS's /etc/ssl/cert.pem can lack newer roots, which made some
+    sites fail with "unable to get local issuer certificate".
+    """
+    if ssl.get_default_verify_paths().cafile:
+        return None
+    try:
+        import certifi
+        return certifi.where()
+    except ImportError:
+        return "/etc/ssl/cert.pem" if Path("/etc/ssl/cert.pem").is_file() else None
+
+
 def tls_context(verify: bool = True) -> ssl.SSLContext:
     context = ssl.create_default_context()
-    if not ssl.get_default_verify_paths().cafile and Path("/etc/ssl/cert.pem").is_file():
-        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    cafile = _ca_file()
+    if cafile:
+        context.load_verify_locations(cafile=cafile)
     if not verify:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
