@@ -952,6 +952,9 @@ pre.hex{margin:0;font:11px/1.5 var(--mono);color:color-mix(in srgb,var(--accent)
 .fp-bottom small{font:10px var(--mono);color:var(--faint)}
 .fp-priv{font:600 10.5px var(--mono);color:#fde68a;text-decoration:none;border:1px solid rgba(253,230,138,.3);border-radius:5px;padding:2px 6px}
 .fp-priv:hover{background:rgba(253,230,138,.1)}
+.fp-src{color:var(--muted);opacity:.8}
+.fp-acct[hidden]{display:none}
+.sec-form select{font:12px var(--mono);padding:10px 10px;background:rgba(5,5,5,.85);color:var(--text,#e5e5e5);border:1px solid var(--line-2);border-radius:10px}
 .fp-list{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font:11.5px var(--mono)}
 .fp-list a{color:var(--muted)}
 .fp-look td.fp-cell{text-align:center;font:11px var(--mono)}

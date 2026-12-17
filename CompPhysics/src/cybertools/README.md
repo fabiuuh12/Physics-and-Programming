@@ -54,13 +54,21 @@ The local server opens your browser at http://orbit.localhost:7777 and stops wit
 | **Entities** | A table of every entity with type filters, search, and CSV/JSON export. |
 | **Sources** | Every page the crawl discovered, with its status, depth, entity count and keyword matches. |
 | **Markets** | A heatmap board with tabs for crypto (24 coins, with the crypto Fear & Greed index), cybersecurity stocks, crypto stocks and ETFs, mega caps, semiconductors, finance, energy, ETFs and macro. Each tile shows price, daily change and an intraday sparkline, and the board refreshes every minute; click a tile to add it to the watchlist. Watchlist cards from the [market scout](../trading/README.md) show an intraday chart with VWAP, day range, volume, EMAs, RSI, trend and scored headlines. Tickers found during a crawl appear as shortcuts, and ticker nodes in the graph have a **Load market data** button. |
-| **Footprint** | Checks where one of your own usernames (or a brand you manage) is registered, across about 620 sites from the WhatsMyName list, streaming results as they arrive. Found accounts appear as cards by category, with privacy and account-deletion links for major platforms; unregistered and unverifiable sites are listed separately, and results export as CSV or JSON. **Check lookalikes** tests a dozen near-identical handles (o→0, l→1, separators, “official”) on ten major platforms to spot impersonation. A breaches panel opens Have I Been Pwned and links to the password audit. See below. |
+| **Footprint** | Checks where one of your own usernames (or a brand you manage) is registered, across up to about 1,450 sites merged from the WhatsMyName, Sherlock and Maigret lists, streaming results as they arrive. Found accounts appear as cards by category, with privacy and account-deletion links for major platforms; unregistered and unverifiable sites are listed separately, and results export as CSV or JSON. **Check lookalikes** tests a dozen near-identical handles (o→0, l→1, separators, “official”) on ten major platforms to spot impersonation. A breaches panel opens Have I Been Pwned and links to the password audit. See below. |
 
 The header's **THREAT** level counts additions to CISA's Known Exploited Vulnerabilities catalog in the last seven days (low up to 5, guarded up to 12, elevated up to 25, high above). Click it for the feed.
 
 ### Footprint
 
-The scan requires confirming that the username is yours or your organisation's. It sends one request per site to the public profile URL listed in [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0), fetched from GitHub and cached for a day; adult and dating sites are skipped. A site's answer is **found** or **not registered** only when the page matches that site's detection rule. A "not registered" answer is also only trusted from sites that still recognise one of their known accounts, because sites that put every profile behind a login (Instagram and X, for example) would otherwise report every name as free. Everything else is **unverified**: open those links to check by hand. A full scan takes about half a minute.
+The scan requires confirming that the username is yours or your organisation's. It sends one request per site to the public profile URL from three open site lists, fetched from GitHub and cached for a day; adult, dating and gambling sites are skipped, and a site in more than one list is checked once.
+
+| Depth | Lists | Sites | Time |
+| --- | --- | --- | --- |
+| Quick | [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0) | about 620 | about 1 minute |
+| Standard | adds [Sherlock](https://github.com/sherlock-project/sherlock) (MIT) | about 860 | about 1½ minutes |
+| Deep (default) | adds the ranked, enabled sites of [Maigret](https://github.com/soxoj/maigret) (MIT) | about 1,450 | about 2½ minutes |
+
+A site's answer is **found** or **not registered** only when the page matches that site's detection rule, and each rule is tested both ways before it is trusted: "found" only counts if the site does not also report a random unused name as taken, and "not registered" only counts if the site still recognises one of its known accounts (sites that put every profile behind a login, such as Instagram and X, would otherwise report every name as free). Sites that time out or refuse the first request get one slower retry at the end. Everything else is **unverified**: open those links to check by hand. The scan only asks whether a profile page exists; it does not read or store anything from the profiles.
 
 ### Security toolkit
 

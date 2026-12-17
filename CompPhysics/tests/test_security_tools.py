@@ -213,15 +213,50 @@ from dashboard import footprint  # noqa: E402
 
 
 def test_footprint_follows_the_whatsmyname_detection_rules():
-    site = {"name": "Example", "uri_check": "https://e.test/{account}", "e_code": 200, "e_string": "profile-header",
-            "m_code": 404, "m_string": "Not found", "cat": "social"}
+    raw = {"name": "Example", "uri_check": "https://e.test/{account}", "e_code": 200, "e_string": "profile-header",
+           "m_code": 404, "m_string": "Not found", "cat": "social", "known": ["realuser"]}
+    data = {"sites": [raw, {**raw, "name": "Adult", "cat": "xx NSFW xx"}, {**raw, "name": "Date", "cat": "dating"},
+                      {**raw, "name": "Off", "valid": False}]}
+    sites = footprint.from_wmn(data)
+    assert [s["name"] for s in sites] == ["Example"]
+    site = sites[0]
+    assert site["url"] == "https://e.test/{u}" and site["source"] == "WhatsMyName" and site["known"] == ["realuser"]
     assert footprint.classify(site, 200, "<div class=profile-header>") == "found"
     assert footprint.classify(site, 404, "Not found") == "free"
     assert footprint.classify(site, 200, "captcha") == "unknown"
     assert footprint.classify(site, 403, "blocked") == "unknown"
-    data = {"sites": [site, {**site, "name": "Adult", "cat": "xx NSFW xx"}, {**site, "name": "Date", "cat": "dating"},
-                      {**site, "name": "Off", "valid": False}]}
-    assert [s["name"] for s in footprint.usable_sites(data)] == ["Example"]
+
+
+def test_footprint_reads_sherlock_and_maigret_lists_and_merges_by_host():
+    sherlock = footprint.from_sherlock({
+        "$schema": "x",
+        "Code": {"url": "https://code.test/{}", "errorType": "status_code", "username_claimed": "alice"},
+        "Talk": {"url": "https://talk.test/u/{}", "errorType": "message", "errorMsg": "No such user"},
+        "Moved": {"url": "https://moved.test/{}", "errorType": "response_url", "errorUrl": "https://moved.test/404"},
+        "Spicy": {"url": "https://spicy.test/{}", "errorType": "status_code", "isNSFW": True},
+    })
+    assert [s["name"] for s in sherlock] == ["Code", "Talk", "Moved"]
+    code, talk, moved = sherlock
+    assert footprint.classify(code, 200, "") == "found" and footprint.classify(code, 404, "") == "free"
+    assert footprint.classify(code, 429, "") == "unknown"
+    assert footprint.classify(talk, 200, "No such user here") == "free" and footprint.classify(talk, 200, "hi") == "found"
+    assert footprint.classify(moved, 200, "", "https://moved.test/404", "https://moved.test/bob") == "free"
+    assert footprint.classify(moved, 200, "", "https://moved.test/bob", "https://moved.test/bob") == "found"
+    maigret = footprint.from_maigret({"sites": {
+        "Low": {"url": "{urlMain}/@{username}", "urlMain": "https://low.test", "checkType": "message", "alexaRank": 900,
+                "presenseStrs": ["profile"], "absenceStrs": ["missing"], "usernameClaimed": "bob", "tags": ["coding"]},
+        "Top": {"url": "https://top.test/{username}", "checkType": "status_code", "alexaRank": 5},
+        "Dup": {"url": "https://code.test/{username}", "checkType": "status_code", "alexaRank": 50},
+        "Off": {"url": "https://off.test/{username}", "checkType": "status_code", "alexaRank": 1, "disabled": True},
+        "Unranked": {"url": "https://nr.test/{username}", "checkType": "status_code"},
+        "Adult": {"url": "https://a.test/{username}", "checkType": "status_code", "alexaRank": 2, "tags": ["porn"]},
+    }})
+    assert [s["name"] for s in maigret] == ["Top", "Dup", "Low"]           # ranked, disabled/unranked/adult dropped
+    low = maigret[-1]
+    assert low["url"] == "https://low.test/@{u}" and low["cat"] == "coding" and low["known"] == ["bob"]
+    assert footprint.classify(low, 200, "a profile") == "found" and footprint.classify(low, 200, "missing") == "free"
+    merged = footprint.merge(sherlock, maigret)
+    assert [s["name"] for s in merged] == ["Code", "Talk", "Moved", "Top", "Low"]   # Dup shares code.test
 
 
 def test_footprint_validates_usernames_and_builds_lookalikes():
@@ -237,11 +272,24 @@ def test_footprint_validates_usernames_and_builds_lookalikes():
 
 
 def test_footprint_distrusts_free_answers_from_sites_that_miss_known_accounts(monkeypatch):
-    site = {"name": "Walled", "uri_check": "https://w.test/{account}", "e_code": 200, "e_string": "profile",
-            "m_code": 200, "m_string": "login", "known": ["realuser"], "cat": "social"}
+    site = footprint.from_wmn({"sites": [{"name": "Walled", "uri_check": "https://w.test/{account}", "e_code": 200,
+                                          "e_string": "profile", "m_code": 200, "m_string": "login",
+                                          "known": ["realuser"], "cat": "social"}]})[0]
     monkeypatch.setattr(footprint, "_calibration", {})
-    monkeypatch.setattr(footprint, "check_site", lambda s, name: {"site": s["name"], "state": "free"})
+    monkeypatch.setattr(footprint, "check_site", lambda s, name, timeout=8: {"site": s["name"], "state": "free"})
     assert footprint.checked(site, "someone")["state"] == "unknown"      # login wall: even realuser looks free
     monkeypatch.setattr(footprint, "_calibration", {})
-    monkeypatch.setattr(footprint, "check_site", lambda s, name: {"site": s["name"], "state": "found" if name == "realuser" else "free"})
+    monkeypatch.setattr(footprint, "check_site",
+                        lambda s, name, timeout=8: {"site": s["name"], "state": "found" if name == "realuser" else "free"})
     assert footprint.checked(site, "someone")["state"] == "free"
+
+
+def test_footprint_distrusts_sites_that_report_every_name_as_taken(monkeypatch):
+    site = footprint.from_sherlock({"Echo": {"url": "https://echo.test/{}", "errorType": "status_code"}})[0]
+    monkeypatch.setattr(footprint, "_calibration", {})
+    monkeypatch.setattr(footprint, "check_site", lambda s, name, timeout=8: {"site": s["name"], "state": "found"})
+    assert footprint.checked(site, "someone")["state"] == "unknown"      # a random name is "found" too
+    monkeypatch.setattr(footprint, "_calibration", {})
+    monkeypatch.setattr(footprint, "check_site",
+                        lambda s, name, timeout=8: {"site": s["name"], "state": "free" if name.startswith("zq") else "found"})
+    assert footprint.checked(site, "someone")["state"] == "found"

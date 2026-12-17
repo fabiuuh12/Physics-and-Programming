@@ -437,7 +437,8 @@ function showView(name) {
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + name;
   if (name === "entities") renderEntities();
   if (name === "sources") renderSources();
-  if (name === "footprint") footprintView.show();
+  // footprint.js loads after this file, so a #footprint link at boot runs before it exists.
+  if (name === "footprint" && typeof footprintView !== "undefined") footprintView.show();
   if (name === "reader") reader.shown();
   if (name === "mission") mission.shown();
   if (name === "markets") { board.shown(); if (!lastMarket.length) loadMarkets(); }

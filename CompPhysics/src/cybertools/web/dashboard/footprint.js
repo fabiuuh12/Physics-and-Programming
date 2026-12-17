@@ -41,6 +41,10 @@ const footprintView = (() => {
   const own = h("input", {type: "checkbox"});
   const go = h("button", {class: "primary"}, "Scan footprint");
   const stop = h("button", {type: "button", hidden: true}, "Stop");
+  const depth = h("select", {"aria-label": "Scan depth", title: "How many site lists to check"},
+    h("option", {value: "quick"}, "Quick · ~600 sites"),
+    h("option", {value: "standard"}, "Standard · ~850 sites"),
+    h("option", {value: "deep", selected: true}, "Deep · ~1,450 sites"));
   const status = h("p", {class: "fp-status"});
   const meter = h("div", {class: "fp-meter"}, h("i"));
   const counts = h("div", {class: "stat-row"});
@@ -49,9 +53,12 @@ const footprintView = (() => {
   const others = h("div");
   const lookalikePanel = h("div");
   const exportRow = h("div", {class: "row"});
-  let results = [], total = 0, category = "all", controller = null, username = "";
+  let total = 0, category = "all", controller = null, username = "";
+  const latest = new Map();   // site -> its most recent result (a retry replaces the first try)
+  const cards = new Map();    // site -> card node, so each found account is drawn once and never redrawn
+  const results = () => [...latest.values()];
 
-  const form = h("form", {class: "sec-form", onsubmit: event => { event.preventDefault(); run(); }}, input, go, stop,
+  const form = h("form", {class: "sec-form", onsubmit: event => { event.preventDefault(); run(); }}, input, depth, go, stop,
     h("label", {class: "consent"}, own, "This is my own username, or a brand or organisation I manage"));
 
   put(root, h("div", {class: "sec-pane wide fp"},
@@ -59,12 +66,12 @@ const footprintView = (() => {
       h("p", null, "See where your username is registered across hundreds of sites, spot accounts that imitate it, review the privacy settings of what you find, and check whether your email or passwords have appeared in breaches.")),
     form,
     h("div", {class: "fp-intro"},
-      h("div", {class: "fp-card"}, h("b", null, "01 · Username scan"), h("span", null, "One request per site to its public profile URL, judged with the WhatsMyName detection rules. Adult and dating sites are skipped.")),
+      h("div", {class: "fp-card"}, h("b", null, "01 · Username scan"), h("span", null, "One request per site to its public profile URL, using the detection rules of WhatsMyName, Sherlock and Maigret. Each rule is tested against a known account and a random name first. Adult and dating sites are skipped.")),
       h("div", {class: "fp-card"}, h("b", null, "02 · Lookalikes"), h("span", null, "Checks handles one character away from yours (o→0, l→1, extra underscores, “official”) on the major platforms.")),
       h("div", {class: "fp-card"}, h("b", null, "03 · Clean up"), h("span", null, "Privacy and account-deletion links for big platforms, and an export of everything found.")),
       h("div", {class: "fp-card"}, h("b", null, "04 · Breaches"), h("span", null, "Check your email on Have I Been Pwned and your passwords with the toolkit's k-anonymity audit."))),
     status, meter, counts, cats, found, others, lookalikePanel, exportRow, breachPanel(),
-    h("p", {class: "muted small fp-credit"}, "Site list: ", ext("WhatsMyName", "https://github.com/WebBreacher/WhatsMyName"), " by Micah Hoffman and contributors, CC BY-SA 4.0. “Unknown” means the site blocked or changed its page, so the result could not be confirmed either way.")));
+    h("p", {class: "muted small fp-credit"}, "Site lists: ", ext("WhatsMyName", "https://github.com/WebBreacher/WhatsMyName"), " (CC BY-SA 4.0), ", ext("Sherlock", "https://github.com/sherlock-project/sherlock"), " (MIT) and ", ext("Maigret", "https://github.com/soxoj/maigret"), " (MIT). “Unknown” means the site blocked or changed its page, so the result could not be confirmed either way.")));
   meter.hidden = true;
 
   function breachPanel() {
@@ -81,45 +88,126 @@ const footprintView = (() => {
   }
 
   // ------------------------------------------------------------ rendering
-  const stat = (value, label, tone = "") => h("div", {class: "stat " + tone}, h("b", null, value.toLocaleString()), h("span", null, label));
-  const by = state => results.filter(r => r.state === state);
+  // Everything below updates nodes in place: a found account's card is inserted once and never rebuilt,
+  // so cards already on screen don't replay their entrance animation while results keep streaming in.
+  const tally = {found: 0, free: 0, unknown: 0, error: 0};
+  let stats = null;
+  function statNode(label, tone = "") {
+    const b = h("b", null, "0");
+    counts.append(h("div", {class: "stat " + tone}, b, h("span", null, label)));
+    return b;
+  }
+  function resetView() {
+    latest.clear(); cards.clear(); chips.clear(); total = 0; category = "all";
+    for (const k in tally) tally[k] = 0;
+    put(found); put(lookalikePanel); put(exportRow); put(cats); put(counts);
+    stats = {found: statNode("accounts found", "fp-found"), free: statNode("not registered"), unverified: statNode("unverified"), done: statNode("sites checked")};
+    resetOthers();
+  }
   function paintCounts() {
-    const done = results.length;
-    put(counts, stat(by("found").length, "accounts found", "fp-found"), stat(by("free").length, "not registered"),
-      stat(by("unknown").length + by("error").length, "unverified"), stat(`${done}/${total}`, "sites checked"));
-    meter.firstChild.style.width = total ? (done / total * 100) + "%" : "0";
+    if (!stats) return;
+    stats.found.textContent = tally.found.toLocaleString();
+    stats.free.textContent = tally.free.toLocaleString();
+    stats.unverified.textContent = (tally.unknown + tally.error).toLocaleString();
+    stats.done.textContent = `${latest.size.toLocaleString()}/${total.toLocaleString()}`;
+    meter.firstChild.style.width = total ? (latest.size / total * 100) + "%" : "0";
   }
+
+  const chips = new Map();    // category -> chip button
   function paintCats() {
-    const list = by("found");
-    const tally = {};
-    for (const r of list) tally[r.category] = (tally[r.category] || 0) + 1;
-    put(cats, h("button", {type: "button", "aria-pressed": String(category === "all"), "data-cat": "all"}, `all ${list.length}`),
-      Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([c, n]) => h("button", {type: "button", "aria-pressed": String(category === c), "data-cat": c}, `${c} ${n}`)));
+    const byCat = {all: 0};
+    for (const site of cards.keys()) { const c = latest.get(site).category; byCat[c] = (byCat[c] || 0) + 1; byCat.all++; }
+    if (!byCat.all) { put(cats); chips.clear(); return; }
+    for (const [c, n] of Object.entries(byCat)) {
+      let chip = chips.get(c);
+      if (!chip) { chip = h("button", {type: "button", "data-cat": c}); chips.set(c, chip); }
+      chip.textContent = `${c} ${n}`;
+      chip.setAttribute("aria-pressed", String(category === c));
+    }
+    for (const [c, chip] of chips) if (!byCat[c]) { chip.remove(); chips.delete(c); }
+    const order = ["all", ...Object.keys(byCat).filter(c => c !== "all").sort((a, b) => byCat[b] - byCat[a] || a.localeCompare(b))];
+    order.forEach((c, i) => { if (cats.children[i] !== chips.get(c)) cats.insertBefore(chips.get(c), cats.children[i] || null); });
   }
-  cats.onclick = event => { const b = event.target.closest("button"); if (b) { category = b.dataset.cat; paintCats(); paintFound(); } };
+  cats.onclick = event => {
+    const b = event.target.closest("button"); if (!b) return;
+    category = b.dataset.cat;
+    for (const [site, node] of cards) node.hidden = category !== "all" && latest.get(site).category !== category;
+    paintCats();
+  };
+
+  // Accounts with a privacy link first, then by name.
+  const rank = r => (r.privacy ? "0" : "1") + r.site.toLowerCase();
   function card(r) {
-    return h("article", {class: "fp-acct", "data-cat": r.category},
+    return h("article", {class: "fp-acct", "data-cat": r.category, "data-rank": rank(r)},
       h("div", {class: "fp-top"}, h("b", null, r.site), h("span", {class: "mchip"}, r.category)),
       ext(r.url.replace(/^https?:\/\//, ""), r.url, "fp-url"),
-      h("div", {class: "fp-bottom"}, h("small", null, `${r.ms} ms · HTTP ${r.status}`),
+      h("div", {class: "fp-bottom"}, h("small", null, `${r.ms} ms · HTTP ${r.status}`, r.source ? h("span", {class: "fp-src"}, " · " + r.source) : null),
         r.privacy ? ext("Privacy & delete ↗", r.privacy, "fp-priv") : null));
   }
-  function paintFound() {
-    const list = by("found").filter(r => category === "all" || r.category === category).sort((a, b) => (b.privacy ? 1 : 0) - (a.privacy ? 1 : 0) || a.site.localeCompare(b.site));
-    put(found, list.length ? list.map(card) : (results.length ? h("p", {class: "muted"}, "No accounts found yet.") : null));
+  function placeCard(r) {
+    const node = card(r);
+    node.hidden = category !== "all" && r.category !== category;
+    const key = node.dataset.rank;
+    let before = null;
+    for (const other of found.children) if (other.dataset.rank > key) { before = other; break; }
+    found.insertBefore(node, before);
+    cards.set(r.site, node);
   }
-  function paintOthers() {
-    const unknown = [...by("unknown"), ...by("error")].sort((a, b) => a.site.localeCompare(b.site));
-    const free = by("free").sort((a, b) => a.site.localeCompare(b.site));
-    put(others,
-      unknown.length ? h("details", null, h("summary", null, `Unverified (${unknown.length}): the site blocked automated checks or changed its page`),
-        h("div", {class: "fp-list"}, unknown.map(r => ext(r.site + (r.error ? " · " + r.error : r.status ? ` · HTTP ${r.status}` : ""), r.url))),
-        h("p", {class: "muted small"}, "Open any of these to check by hand.")) : null,
-      free.length ? h("details", null, h("summary", null, `Not registered (${free.length}): you could claim the name on these`),
-        h("div", {class: "fp-list"}, free.map(r => ext(r.site, r.url)))) : null);
+
+  // The unverified and free lists can run to hundreds of links. They start closed, are filled when opened,
+  // only gain new links while open, and are sorted once the scan ends, so they don't churn mid-scan.
+  const box = () => ({list: h("div", {class: "fp-list"}), summary: h("summary"), node: null, shown: new Set()});
+  const unknownBox = box(), freeBox = box();
+  unknownBox.node = h("details", null, unknownBox.summary, unknownBox.list, h("p", {class: "muted small"}, "Open any of these to check by hand."));
+  freeBox.node = h("details", null, freeBox.summary, freeBox.list);
+  const inBox = (b, r) => b === unknownBox ? r.state === "unknown" || r.state === "error" : r.state === "free";
+  const label = r => r.state === "free" ? r.site : r.site + (r.error ? " · " + r.error : r.status ? ` · HTTP ${r.status}` : "");
+  function fillBox(b, rebuild) {
+    if (!b.node.open && !rebuild) return;
+    const list = results().filter(r => inBox(b, r));
+    if (rebuild) {
+      list.sort((x, y) => x.site.localeCompare(y.site));
+      b.shown = new Set(list.map(r => r.site));
+      put(b.list, list.map(r => ext(label(r), r.url)));
+      return;
+    }
+    for (const r of list) if (!b.shown.has(r.site)) { b.shown.add(r.site); b.list.append(ext(label(r), r.url)); }
   }
+  unknownBox.node.ontoggle = () => { if (unknownBox.node.open) fillBox(unknownBox, true); };
+  freeBox.node.ontoggle = () => { if (freeBox.node.open) fillBox(freeBox, true); };
+  function resetOthers() {
+    for (const b of [unknownBox, freeBox]) { b.node.open = false; b.shown.clear(); put(b.list); }
+    put(others);
+  }
+  function paintOthers(final = false) {
+    const nUnknown = tally.unknown + tally.error, nFree = tally.free;
+    unknownBox.summary.textContent = `Unverified (${nUnknown}): the site blocked automated checks or changed its page`;
+    freeBox.summary.textContent = `Not registered (${nFree}): you could claim the name on these`;
+    if (nUnknown && !unknownBox.node.isConnected) others.prepend(unknownBox.node);
+    if (nFree && !freeBox.node.isConnected) others.append(freeBox.node);
+    fillBox(unknownBox, final); fillBox(freeBox, final);
+  }
+
+  function take(r) {
+    const before = latest.get(r.site);
+    if (before) tally[before.state]--;
+    latest.set(r.site, r); tally[r.state]++;
+    const had = cards.get(r.site);
+    if (r.state === "found" && !had) placeCard(r);
+    if (r.state !== "found" && had) { had.remove(); cards.delete(r.site); }
+    if (before && before.state !== r.state) {
+      // A retry moved the site to another list: drop its old link so the lists stay accurate.
+      for (const b of [unknownBox, freeBox]) if (b.shown.delete(r.site)) fillBox(b, true);
+    }
+  }
+
   let pending = 0;
-  const schedule = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; paintCounts(); paintCats(); paintFound(); paintOthers(); }); };
+  const schedule = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; paintCounts(); paintCats(); paintOthers(); }); };
+  function finish() {
+    if (pending) { cancelAnimationFrame(pending); pending = 0; }
+    paintCounts(); paintCats(); paintOthers(true);
+    if (!cards.size && latest.size) put(found, h("p", {class: "muted"}, "No accounts found."));
+  }
 
   // ------------------------------------------------------------ scans
   const HANDLE = /^[A-Za-z0-9._-]{1,40}$/;
@@ -133,7 +221,7 @@ const footprintView = (() => {
       for (const sep of ["", ".", "_", "-"]) add(parts.join(sep));
       add(first[0] + last); add(first + last[0]); add(last + first); add(last + "." + first);
     } else if (parts.length) add(parts[0]);
-    meter.hidden = true; put(counts); put(cats);
+    meter.hidden = true; put(counts); put(cats); stats = null;
     status.className = "fp-status";
     put(status, "Usernames can't contain spaces or symbols, so this scan checks one handle at a time. ",
       options.length ? ["Common forms of “" + raw + "”: ", options.slice(0, 8).map(v => h("button", {type: "button", class: "mini fp-suggest", onclick: () => { input.value = v; run(); }}, "@" + v))] : "Enter a handle such as jane_doe.");
@@ -145,27 +233,31 @@ const footprintView = (() => {
     if (!own.checked) { status.className = "fp-status bad"; status.textContent = "⚠ Confirm that this is your own username, or a brand or organisation you manage."; return; }
     if (/\s/.test(raw) || !HANDLE.test(raw)) { suggest(raw); return; }
     username = raw;
-    results = []; total = 0; category = "all";
-    put(found); put(others); put(lookalikePanel); put(exportRow); put(cats); put(counts);
-    go.disabled = true; stop.hidden = false; meter.hidden = false;
+    resetView();
+    go.disabled = true; depth.disabled = true; stop.hidden = false; meter.hidden = false;
     status.className = "fp-status"; status.textContent = "Loading the site list…";
     controller = new AbortController();
     try {
-      await stream({username, own: true}, event => {
-        if (event.kind === "start") { total = event.total; status.textContent = `Checking @${event.username} on ${total} sites…`; }
-        if (event.kind === "result") { results.push(event); schedule(); }
-        if (event.kind === "done") status.textContent = `Done: @${username} is registered on ${event.found} of ${total} sites (${event.unknown + event.error} could not be verified).`;
+      await stream({username, own: true, depth: depth.value}, event => {
+        if (event.kind === "start") {
+          total = event.total;
+          const lists = Object.entries(event.sources || {}).map(([k, n]) => `${k} ${n}`).join(" · ");
+          status.textContent = `Checking @${event.username} on ${total.toLocaleString()} sites${lists ? " (" + lists + ")" : ""}…`;
+        }
+        if (event.kind === "result") { take(event); schedule(); }
+        if (event.kind === "retry") status.textContent = `Retrying ${event.count} sites that timed out or refused the first request…`;
+        if (event.kind === "done") status.textContent = `Done: @${username} is registered on ${event.found} of ${total.toLocaleString()} sites (${event.unknown + event.error} could not be verified).`;
       }, controller.signal);
     } catch (error) {
       const stopped = error.name === "AbortError";
       status.className = "fp-status" + (stopped ? "" : " bad");
-      status.textContent = stopped ? `Stopped after ${results.length} of ${total} sites.` : "⚠ " + error.message;
+      status.textContent = stopped ? `Stopped after ${latest.size} of ${total} sites.` : "⚠ " + error.message;
     } finally {
-      go.disabled = false; stop.hidden = true; controller = null;
-      schedule();
-      if (results.length) offerNext();
-      if (results.length && typeof logEvent === "function") logEvent(`Footprint of @${username}: ${by("found").length} accounts found`);
-      if (!results.length) { meter.hidden = true; put(counts); put(cats); }
+      go.disabled = false; depth.disabled = false; stop.hidden = true; controller = null;
+      finish();
+      if (latest.size) offerNext();
+      if (latest.size && typeof logEvent === "function") logEvent(`Footprint of @${username}: ${tally.found} accounts found`);
+      if (!latest.size) { meter.hidden = true; put(counts); put(cats); stats = null; }
     }
   }
   stop.onclick = () => controller?.abort();
@@ -173,8 +265,8 @@ const footprintView = (() => {
   function offerNext() {
     put(exportRow, h("span", {class: "muted small"}, "Export"),
       h("button", {type: "button", class: "mini", onclick: () => download(`orbit-footprint-${username}.csv`, "text/csv",
-        "site,category,state,url\n" + results.map(r => [r.site, r.category, r.state, r.url].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n"))}, "CSV"),
-      h("button", {type: "button", class: "mini", onclick: () => download(`orbit-footprint-${username}.json`, "application/json", JSON.stringify({username, at: new Date().toISOString(), results}, null, 2))}, "JSON"));
+        "site,category,source,state,url\n" + results().map(r => [r.site, r.category, r.source || "", r.state, r.url].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n"))}, "CSV"),
+      h("button", {type: "button", class: "mini", onclick: () => download(`orbit-footprint-${username}.json`, "application/json", JSON.stringify({username, depth: depth.value, at: new Date().toISOString(), results: results()}, null, 2))}, "JSON"));
     put(lookalikePanel, h("article", {class: "spanel"}, h("h3", null, "Lookalike handles"),
       h("p", {class: "muted small"}, "Impersonators often register a handle one character away from yours. Check variants of @" + username + " on the major platforms."),
       h("button", {type: "button", class: "mini", onclick: lookalikeScan}, "Check lookalikes")));
@@ -203,5 +295,6 @@ const footprintView = (() => {
     } catch (error) { note.className = "sec-error"; note.textContent = "⚠ " + error.message; }
   }
 
+  if (!root.hidden) input.focus();   // opened straight at #footprint
   return {show() { input.focus(); }};
 })();

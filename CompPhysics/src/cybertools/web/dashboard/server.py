@@ -190,7 +190,8 @@ def serve(crawl, seed, limit, keywords):
                 only = data.get("sites")
                 if only is not None and (not isinstance(only, list) or len(only) > 20):
                     raise ValueError("Send at most twenty site names.")
-                footprint.load_sites()
+                depth = data.get("depth", "deep")
+                footprint.load_sites("quick" if data.get("lookalikes") else depth)
             except (ValueError, PermissionError, LookupError) as error:
                 self.send_json(400 if not isinstance(error, LookupError) else 502, {"error": str(error)})
                 return
@@ -205,7 +206,7 @@ def serve(crawl, seed, limit, keywords):
                 self.send_header("Content-Type", "application/x-ndjson")
                 self.end_headers()
                 counts = (footprint.scan_lookalikes(username, emit) if data.get("lookalikes")
-                          else footprint.scan(username, emit, only))
+                          else footprint.scan(username, emit, only, depth))
                 emit({"kind": "done", **counts})
             except (BrokenPipeError, ConnectionResetError):
                 pass
