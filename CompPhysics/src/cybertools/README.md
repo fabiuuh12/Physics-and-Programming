@@ -54,9 +54,13 @@ The local server prints its address, opens your browser, and stops with Ctrl+C. 
 | **Entities** | A table of every entity with type filters, search, and CSV/JSON export. |
 | **Sources** | Every page the crawl discovered, with its status, depth, entity count and keyword matches. |
 | **Markets** | A heatmap board with tabs for crypto (24 coins, with the crypto Fear & Greed index), cybersecurity stocks, crypto stocks and ETFs, mega caps, semiconductors, finance, energy, ETFs and macro. Each tile shows price, daily change and an intraday sparkline, and the board refreshes every minute; click a tile to add it to the watchlist. Watchlist cards from the [market scout](../trading/README.md) show an intraday chart with VWAP, day range, volume, EMAs, RSI, trend and scored headlines. Tickers found during a crawl appear as shortcuts, and ticker nodes in the graph have a **Load market data** button. |
-| **Lookup** | Checks one Instagram handle's public profile page with the crawler's robots.txt and HTTPS settings. A restricted or unavailable response leaves account existence unconfirmed. |
+| **Footprint** | Checks where one of your own usernames (or a brand you manage) is registered, across about 620 sites from the WhatsMyName list, streaming results as they arrive. Found accounts appear as cards by category, with privacy and account-deletion links for major platforms; unregistered and unverifiable sites are listed separately, and results export as CSV or JSON. **Check lookalikes** tests a dozen near-identical handles (o→0, l→1, separators, “official”) on ten major platforms to spot impersonation. A breaches panel opens Have I Been Pwned and links to the password audit. See below. |
 
 The header's **THREAT** level counts additions to CISA's Known Exploited Vulnerabilities catalog in the last seven days (low up to 5, guarded up to 12, elevated up to 25, high above). Click it for the feed.
+
+### Footprint
+
+The scan requires confirming that the username is yours or your organisation's. It sends one request per site to the public profile URL listed in [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0), fetched from GitHub and cached for a day; adult and dating sites are skipped. A site's answer is **found** or **not registered** only when the page matches that site's detection rule. A "not registered" answer is also only trusted from sites that still recognise one of their known accounts, because sites that put every profile behind a login (Instagram and X, for example) would otherwise report every name as free. Everything else is **unverified**: open those links to check by hand. A full scan takes about half a minute.
 
 ### Security toolkit
 
@@ -80,7 +84,7 @@ The header's **THREAT** level counts additions to CISA's Known Exploited Vulnera
 
 Everything except the port check is passive: it reads what a site already publishes or queries public databases. Use the port check only on hosts you own or have written permission to test; probing other people's systems can be illegal. Audit grades are heuristics for comparing configurations, not a penetration test.
 
-The console opens with a short boot sequence once per browser session (click or press a key to skip). Each view has its own colour (Mission violet, Graph green, Reader orange, Security magenta, Entities yellow, Sources teal, Markets white, Lookup rose), shown in the side rail and used for that view's buttons and highlights. The tab icon and the rail logo are animated (the globe turns and a satellite circles it; the tab icon's ring pulses during a crawl). With reduced motion enabled in the operating system, it skips the boot sequence, logo glitch and these animations.
+The console opens with a short boot sequence once per browser session (click or press a key to skip). Each view has its own colour (Mission violet, Graph green, Reader orange, Security magenta, Entities yellow, Sources teal, Markets white, Footprint rose), shown in the side rail and used for that view's buttons and highlights. The tab icon and the rail logo are animated (the globe turns and a satellite circles it; the tab icon's ring pulses during a crawl). With reduced motion enabled in the operating system, it skips the boot sequence, logo glitch and these animations.
 
 During a crawl, the same spider walks across the graph to each page as it is fetched. Its legs are solved with two-bone inverse kinematics and step in an alternating tetrapod gait, following the technique of [lulu38m/spider-crawler (MIT)](https://github.com/lulu38m/spider-crawler) with ORBIT's own implementation. With reduced motion enabled in the operating system, the spider jumps between targets instead of walking.
 

@@ -437,7 +437,7 @@ function showView(name) {
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + name;
   if (name === "entities") renderEntities();
   if (name === "sources") renderSources();
-  if (name === "lookup") $("handle").focus();
+  if (name === "footprint") footprintView.show();
   if (name === "reader") reader.shown();
   if (name === "mission") mission.shown();
   if (name === "markets") { board.shown(); if (!lastMarket.length) loadMarkets(); }
@@ -633,32 +633,11 @@ async function loadTickerInto(symbol, panel, button) {
   } finally { button.disabled = false; }
 }
 
-// ---------------- username lookup ----------------
-$("profileForm").onsubmit = async event => {
-  event.preventDefault();
-  const panel = $("profileResult");
-  panel.hidden = false;
-  panel.textContent = "Checking Instagram…";
-  $("lookup").disabled = true;
-  try {
-    const response = await fetch("/profile", {method: "POST", body: JSON.stringify({username: $("handle").value.trim()})});
-    if (!response.ok) throw new Error("Lookup failed (" + response.status + ").");
-    const profile = await response.json();
-    panel.replaceChildren(el("h2", profile.title || "@" + profile.handle), el("p", profile.status, "muted"));
-    if (profile.description) panel.append(el("p", profile.description));
-    panel.append(link("Open @" + profile.handle + " on Instagram ↗", profile.url));
-  } catch (error) {
-    panel.textContent = error.message;
-  } finally {
-    $("lookup").disabled = false;
-  }
-};
-
 // ---------------- boot ----------------
 setInterval(() => { $("clock").textContent = "UTC " + new Date().toISOString().slice(11, 19); }, 1000);
 inspect(null);
 refreshStats();
-if (location.hash === "#username") showView("lookup");
+if (location.hash === "#footprint") showView("footprint");
 fetch("/config").then(r => r.json()).then(config => {
   $("url").value = config.seed;
   $("keywords").value = config.keywords.join(", ");

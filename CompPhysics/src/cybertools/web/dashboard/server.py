@@ -13,7 +13,7 @@ from threading import Lock
 from urllib.parse import urldefrag
 import webbrowser
 
-from . import security
+from . import footprint, security
 from .entities import extract
 
 ASSETS = Path(__file__).parent
@@ -134,32 +134,6 @@ SAMPLE = {
 }
 
 
-def instagram_profile(crawl, raw_handle):
-    handle = raw_handle.strip().removeprefix("@").lower()
-    if not re.fullmatch(r"[a-z0-9._]{1,30}", handle, re.ASCII):
-        raise ValueError("Enter an Instagram username of 1–30 letters, digits, periods or underscores.")
-    url = f"https://www.instagram.com/{handle}/"
-    result = {"url": url, "handle": handle, "status": "Instagram did not provide public profile details."}
-
-    def observe(event):
-        if event["kind"] == "status" and event["status"] != "Fetching":
-            result["status"] = f'Profile unavailable to Orbit ({event["status"]}).'
-        if event["kind"] == "page":
-            meta = event["metadata"]
-            title = meta.get("og:title") or event["title"]
-            mentions_handle = re.search(rf"@{re.escape(handle)}(?![a-z0-9._])", title, re.I)
-            if mentions_handle or meta.get("og:url", "").lower().rstrip("/") == url.rstrip("/"):
-                result.update(status="Public profile metadata", title=title,
-                              description=meta.get("og:description") or meta.get("description", ""))
-
-    try:
-        for _ in crawl(url, 1, [], observe):
-            pass
-    except (OSError, ValueError, LookupError) as error:
-        result["status"] = f"Profile lookup unavailable. {error}"
-    return result
-
-
 def serve(crawl, seed, limit, keywords):
     active = Lock()
 
@@ -178,7 +152,7 @@ def serve(crawl, seed, limit, keywords):
                       "/reader.js": ("reader.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
                       "/security.js": ("security.js", "text/javascript"), "/board.js": ("board.js", "text/javascript"),
                       "/fx.js": ("fx.js", "text/javascript"),
-                      "/packets.js": ("packets.js", "text/javascript"), "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+                      "/packets.js": ("packets.js", "text/javascript"), "/favicon.svg": ("favicon.svg", "image/svg+xml"), "/footprint.js": ("footprint.js", "text/javascript"),
                       "/favicon.ico": ("favicon.svg", "image/svg+xml")}
             if self.path == "/earth.jpg":
                 self.send_data("image/jpeg", (Path(__file__).resolve().parents[4] / "resources/textures/earth_land_ocean_ice_2048.jpg").read_bytes())
@@ -205,8 +179,39 @@ def serve(crawl, seed, limit, keywords):
             self.end_headers()
             self.wfile.write(data)
 
+        def footprint(self, data):
+            """Stream one JSON line per site; refuses unless the username is confirmed as the caller's own."""
+            try:
+                if data.get("own") is not True:
+                    raise PermissionError("Confirm that this is your own username or a brand you manage.")
+                username = footprint.validate(data.get("username"))
+                only = data.get("sites")
+                if only is not None and (not isinstance(only, list) or len(only) > 20):
+                    raise ValueError("Send at most twenty site names.")
+                footprint.load_sites()
+            except (ValueError, PermissionError, LookupError) as error:
+                self.send_json(400 if not isinstance(error, LookupError) else 502, {"error": str(error)})
+                return
+            if not footprint.scan_lock.acquire(blocking=False):
+                self.send_json(409, {"error": "Another footprint scan is running."})
+                return
+            def emit(event):
+                self.wfile.write(json.dumps(event).encode() + b"\n")
+                self.wfile.flush()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+                counts = (footprint.scan_lookalikes(username, emit) if data.get("lookalikes")
+                          else footprint.scan(username, emit, only))
+                emit({"kind": "done", **counts})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                footprint.scan_lock.release()
+
         def do_POST(self):
-            if self.path not in {"/crawl", "/profile", "/market", "/geo", "/ticker", "/security", "/sentiment"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
+            if self.path not in {"/crawl", "/footprint", "/market", "/geo", "/ticker", "/security", "/sentiment"} or self.headers.get("Origin") != address or self.headers.get("Host") != address[7:]:
                 self.send_error(403)
                 return
             try:
@@ -214,9 +219,8 @@ def serve(crawl, seed, limit, keywords):
                 if not 0 < length <= 8192:
                     raise ValueError()
                 data = json.loads(self.rfile.read(length))
-                if self.path == "/profile":
-                    result = instagram_profile(crawl, data["username"])
-                    self.send_data("application/json", json.dumps(result).encode())
+                if self.path == "/footprint":
+                    self.footprint(data)
                     return
                 if self.path == "/security":
                     try:

@@ -167,9 +167,6 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--panel-2)}
 .fineprint{color:var(--faint);font-size:12px;padding:0 20px 20px}
 
 /* lookup */
-.lookup-view{max-width:760px;margin:0 auto;padding:40px 20px;overflow:auto}
-.lookup-view h1{font-size:22px}
-.lookup-view .inline-form{margin:20px 0}
 
 @media(max-width:1100px){.graph-view{grid-template-columns:1fr}.inspector{display:none}.top{flex-wrap:wrap}.launch{order:3;flex-basis:100%}}
 
@@ -920,11 +917,44 @@ pre.hex{margin:0;font:11px/1.5 var(--mono);color:color-mix(in srgb,var(--accent)
 :root[data-view=entities]{--accent:#facc15}
 :root[data-view=sources]{--accent:#2dd4bf}
 :root[data-view=markets]{--accent:#f5f5f5}
-:root[data-view=lookup]{--accent:#fb7185}
+:root[data-view=footprint]{--accent:#fb7185}
 .rail button[data-view=mission]{--vc:#a78bfa}.rail button[data-view=graph]{--vc:#38ff95}.rail button[data-view=reader]{--vc:#fb923c}
 .rail button[data-view=security]{--vc:#ff4fd8}.rail button[data-view=entities]{--vc:#facc15}.rail button[data-view=sources]{--vc:#2dd4bf}
-.rail button[data-view=markets]{--vc:#f5f5f5}.rail button[data-view=lookup]{--vc:#fb7185}
+.rail button[data-view=markets]{--vc:#f5f5f5}.rail button[data-view=footprint]{--vc:#fb7185}
 .rail button svg{stroke:color-mix(in srgb,var(--vc) 62%,#6b6b6b);transition:stroke .2s,filter .2s}
 .rail button:hover svg{stroke:var(--vc);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--vc) 60%,transparent))}
 .rail button[aria-pressed=true]{color:color-mix(in srgb,var(--vc) 35%,white)}
 .rail button[aria-pressed=true] svg{stroke:var(--vc)}
+
+/* ================= footprint ================= */
+.footprint-view{overflow:auto}
+.fp .fp-intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.fp-card{display:grid;gap:4px;padding:12px 14px;border-radius:12px;border:1px solid var(--line-2);background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 7%,#0a0a0a),#070707)}
+.fp-card b{font:700 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.fp-card span{font-size:12px;color:var(--muted)}
+.fp-status{margin:0;font:12px var(--mono);color:var(--text)}
+.fp-status.bad{color:#fca5a5}
+.fp-meter{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.fp-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a78bfa,var(--accent),#2dd4bf);box-shadow:0 0 10px var(--accent);transition:width .3s}
+.stat.fp-found b{color:var(--accent);text-shadow:0 0 14px color-mix(in srgb,var(--accent) 50%,transparent)}
+.fp-cats:empty{display:none}
+.fp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.fp-acct{display:grid;gap:6px;padding:12px 14px;border-radius:12px;border:1px solid var(--line-2);background:#090909;animation:rise .3s both;position:relative;overflow:hidden}
+.fp-acct::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--accent))}
+.fp-acct[data-cat=social]{--c:#fb7185}.fp-acct[data-cat=coding]{--c:#38ff95}.fp-acct[data-cat=gaming]{--c:#a78bfa}.fp-acct[data-cat=tech]{--c:#2dd4bf}
+.fp-acct[data-cat=music]{--c:#fb923c}.fp-acct[data-cat=finance]{--c:#facc15}.fp-acct[data-cat=business]{--c:#e5e5e5}.fp-acct[data-cat=images],.fp-acct[data-cat=art]{--c:#ff4fd8}
+.fp-acct:hover{border-color:color-mix(in srgb,var(--c,var(--accent)) 45%,transparent)}
+.fp-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fp-top b{font:600 13px var(--mono);color:#f5f5f5}
+.fp-url{font:11.5px var(--mono);color:var(--c,var(--accent));word-break:break-all;text-decoration:none}
+.fp-url:hover{text-decoration:underline}
+.fp-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fp-bottom small{font:10px var(--mono);color:var(--faint)}
+.fp-priv{font:600 10.5px var(--mono);color:#fde68a;text-decoration:none;border:1px solid rgba(253,230,138,.3);border-radius:5px;padding:2px 6px}
+.fp-priv:hover{background:rgba(253,230,138,.1)}
+.fp-list{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font:11.5px var(--mono)}
+.fp-list a{color:var(--muted)}
+.fp-look td.fp-cell{text-align:center;font:11px var(--mono)}
+.fp-cell.found a{color:#fb7185;font-weight:700}.fp-cell.free{color:#4ade80}.fp-cell.unknown,.fp-cell.error,.fp-cell.wait{color:var(--faint)}
+.fp-breach input{flex:1;min-width:220px;max-width:360px;font:12px var(--mono)}
+.fp-credit{margin-top:6px}

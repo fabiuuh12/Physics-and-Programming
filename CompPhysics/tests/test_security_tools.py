@@ -207,3 +207,41 @@ def test_host_lookup_reads_records_and_reverse_dns(monkeypatch):
     assert ip["kind"] == "ip" and ip["ptr"] == ["edge.example.net"] and ip["scope"] == "public"
     private = security.host_lookup("192.168.1.1")
     assert private["scope"] == "private or reserved" and private["network"] is None
+
+
+from dashboard import footprint  # noqa: E402
+
+
+def test_footprint_follows_the_whatsmyname_detection_rules():
+    site = {"name": "Example", "uri_check": "https://e.test/{account}", "e_code": 200, "e_string": "profile-header",
+            "m_code": 404, "m_string": "Not found", "cat": "social"}
+    assert footprint.classify(site, 200, "<div class=profile-header>") == "found"
+    assert footprint.classify(site, 404, "Not found") == "free"
+    assert footprint.classify(site, 200, "captcha") == "unknown"
+    assert footprint.classify(site, 403, "blocked") == "unknown"
+    data = {"sites": [site, {**site, "name": "Adult", "cat": "xx NSFW xx"}, {**site, "name": "Date", "cat": "dating"},
+                      {**site, "name": "Off", "valid": False}]}
+    assert [s["name"] for s in footprint.usable_sites(data)] == ["Example"]
+
+
+def test_footprint_validates_usernames_and_builds_lookalikes():
+    assert footprint.validate("@jane_doe") == "jane_doe"
+    for bad in ("", "has space", "a" * 41, "semi;colon"):
+        with pytest.raises(ValueError):
+            footprint.validate(bad)
+    variants = footprint.lookalikes("orbit")
+    assert "0rbit" in variants and "orbit_" in variants and "orb1t" in variants and "orbitofficial" in variants
+    assert "orbit" not in variants and len(variants) == len(set(variants)) <= 12
+    assert footprint.privacy_link("GitHub (User)") == "https://github.com/settings/admin"
+    assert footprint.privacy_link("Gitea") is None
+
+
+def test_footprint_distrusts_free_answers_from_sites_that_miss_known_accounts(monkeypatch):
+    site = {"name": "Walled", "uri_check": "https://w.test/{account}", "e_code": 200, "e_string": "profile",
+            "m_code": 200, "m_string": "login", "known": ["realuser"], "cat": "social"}
+    monkeypatch.setattr(footprint, "_calibration", {})
+    monkeypatch.setattr(footprint, "check_site", lambda s, name: {"site": s["name"], "state": "free"})
+    assert footprint.checked(site, "someone")["state"] == "unknown"      # login wall: even realuser looks free
+    monkeypatch.setattr(footprint, "_calibration", {})
+    monkeypatch.setattr(footprint, "check_site", lambda s, name: {"site": s["name"], "state": "found" if name == "realuser" else "free"})
+    assert footprint.checked(site, "someone")["state"] == "free"
