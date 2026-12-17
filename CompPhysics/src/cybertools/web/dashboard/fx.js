@@ -9,6 +9,62 @@
       setTimeout(() => brand.classList.remove("glitch"), 650);
     }, 9000);
   }
+  if (reduce) document.querySelector(".mark svg")?.pauseAnimations?.();
+
+  // Animated tab icon: the globe turns and a satellite circles it; the ring pulses while a crawl runs.
+  const icon = document.querySelector("link[rel=icon]");
+  if (icon && !reduce) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    const pill = document.getElementById("statusPill");
+    let t = 0;
+    const draw = () => {
+      t += 1;
+      const spin = t * 0.09, orbit = t * 0.07, live = pill?.classList.contains("running");
+      g.clearRect(0, 0, 64, 64);
+      g.fillStyle = "#050505"; g.beginPath(); g.roundRect(0, 0, 64, 64, 14); g.fill();
+      // orbit path (behind)
+      g.save(); g.translate(32, 32); g.rotate(-0.42);
+      g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 1.8;
+      g.beginPath(); g.ellipse(0, 0, 28, 10, 0, Math.PI, Math.PI * 2); g.stroke();
+      g.restore();
+      // globe
+      const grad = g.createRadialGradient(26, 25, 2, 32, 32, 18);
+      grad.addColorStop(0, "#2a3a30"); grad.addColorStop(1, "#020202");
+      g.fillStyle = grad; g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.fill();
+      g.save(); g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.clip();
+      g.strokeStyle = "rgba(56,255,149,.6)"; g.lineWidth = 1.3;
+      for (let k = 0; k < 3; k++) {
+        const rx = Math.abs(Math.cos(spin + k * Math.PI / 3)) * 17;
+        g.beginPath(); g.ellipse(32, 32, Math.max(rx, 0.5), 17, 0, 0, Math.PI * 2); g.stroke();
+      }
+      g.beginPath(); g.moveTo(15, 32); g.lineTo(49, 32); g.moveTo(17, 24); g.lineTo(47, 24); g.moveTo(17, 40); g.lineTo(47, 40); g.stroke();
+      g.restore();
+      const pulse = live ? 0.55 + 0.45 * Math.sin(t * 0.5) : 1;
+      g.strokeStyle = `rgba(56,255,149,${pulse})`; g.lineWidth = 2.6;
+      g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.stroke();
+      // orbit path (front) and satellite
+      g.save(); g.translate(32, 32); g.rotate(-0.42);
+      g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 1.8;
+      g.beginPath(); g.ellipse(0, 0, 28, 10, 0, 0, Math.PI); g.stroke();
+      const sx = Math.cos(orbit) * 28, sy = Math.sin(orbit) * 10;
+      if (!(Math.sin(orbit) < 0 && Math.abs(sx) < 17)) {
+        g.translate(sx, sy);
+        g.fillStyle = "#2b2b34"; g.strokeStyle = "#38ff95"; g.lineWidth = 1;
+        g.fillRect(-10, -2.8, 6, 5.6); g.strokeRect(-10, -2.8, 6, 5.6);
+        g.fillRect(4, -2.8, 6, 5.6); g.strokeRect(4, -2.8, 6, 5.6);
+        g.fillStyle = "#e8b84a"; g.fillRect(-3.4, -3.4, 6.8, 6.8);
+      }
+      g.restore();
+      g.fillStyle = "#eafff3"; g.beginPath(); g.arc(32, 32, 2.4, 0, Math.PI * 2); g.fill();
+      icon.href = c.toDataURL("image/png");
+    };
+    icon.type = "image/png";
+    draw();
+    setInterval(draw, 125);
+  }
+
   if (reduce || sessionStorage.getItem("orbitBooted")) return;
   sessionStorage.setItem("orbitBooted", "1");
 
@@ -31,7 +87,7 @@
   const glyphs = "0123456789ABCDEF<>/{}[]#$%";
   let raf = 0;
   const rain = () => {
-    ctx.fillStyle = "rgba(5,9,7,.16)";
+    ctx.fillStyle = "rgba(3,3,3,.16)";
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     ctx.font = `${size - 2}px ui-monospace, Menlo, monospace`;
     for (let i = 0; i < columns; i++) {

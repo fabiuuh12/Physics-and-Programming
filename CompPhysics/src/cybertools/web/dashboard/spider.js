@@ -148,7 +148,7 @@ class Spider {
     ctx.save();
     ctx.translate(cx - fx * 14 * s, cy - fy * 14 * s);
     ctx.rotate(this.heading);
-    ctx.fillStyle = "#0f1a14"; ctx.lineWidth = 1.8 * s;
+    ctx.fillStyle = "#090909"; ctx.lineWidth = 1.8 * s;
     ctx.beginPath(); ctx.ellipse(0, 0, 12 * s, 8.5 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = this.color; ctx.globalAlpha *= 0.55; ctx.lineWidth = 1 * s;
@@ -162,7 +162,7 @@ class Spider {
     ctx.shadowBlur = 0;
     ctx.strokeStyle = this.color; ctx.lineWidth = 1.4 * s;
     ctx.beginPath(); ctx.moveTo(6 * s, -2.2 * s); ctx.lineTo(10 * s, -2.8 * s); ctx.moveTo(6 * s, 2.2 * s); ctx.lineTo(10 * s, 2.8 * s); ctx.stroke();
-    ctx.fillStyle = "#0b1410";
+    ctx.fillStyle = "#070707";
     for (const [ex, ey, r] of [[4.2, -2.2, 1.2], [4.2, 2.2, 1.2], [2.4, -3.4, 0.8], [2.4, 3.4, 0.8]]) {
       ctx.beginPath(); ctx.arc(ex * s, ey * s, r * s, 0, Math.PI * 2); ctx.fill();
     }

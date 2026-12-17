@@ -19,7 +19,7 @@ void main(){
   float r2 = dot(p, p);
   if (r2 > 1.0) {
     float d = sqrt(r2) - 1.0;
-    float glow = exp(-d * 9.0) * 0.85 + exp(-d * 30.0) * 0.6;
+    float glow = exp(-d * 11.0) * 0.6 + exp(-d * 34.0) * 0.55;
     color = vec4(vec3(0.22, 1.0, 0.58) * glow, glow);
     return;
   }
@@ -34,25 +34,85 @@ void main(){
   if (abs(dx2.x) < abs(dx.x)) dx = dx2; if (abs(dy2.x) < abs(dy.x)) dy = dy2;
   vec3 base = textureGrad(tex, uv, dx, dy).rgb;
   float ocean = smoothstep(0.05, 0.25, base.b - max(base.r, base.g));
-  base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.3) * vec3(0.82, 1.05, 0.88);  // muted tactical tint
+  base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.1) * 0.8;  // near-greyscale, dark
   float light = dot(w, sun);
   float day = smoothstep(-0.12, 0.18, light);
-  vec3 night = base * vec3(0.26, 0.42, 0.32) + vec3(0.01, 0.04, 0.02);
+  vec3 night = base * 0.2 + vec3(0.008);
   vec3 lit = base * (0.55 + 0.75 * max(light, 0.0));
   vec3 viewSun = rx(lat0) * ry(-lon0) * sun;
   vec3 h = normalize(viewSun + vec3(0.0, 0.0, 1.0));
-  lit += vec3(0.55, 1.0, 0.75) * pow(max(dot(n, h), 0.0), 90.0) * ocean * 0.35;
+  lit += vec3(0.8) * pow(max(dot(n, h), 0.0), 90.0) * ocean * 0.35;
   vec3 col = mix(night, lit, day);
   // graticule
   float gx = abs(fract(lon / (PI / 12.0)) - 0.5), gy = abs(fract(lat / (PI / 12.0)) - 0.5);
   float grid = (1.0 - smoothstep(0.0, 0.012 / max(z, 0.15), 0.5 - gx)) + (1.0 - smoothstep(0.0, 0.012 / max(z, 0.15), 0.5 - gy));
-  col += vec3(0.15, 0.9, 0.5) * clamp(grid, 0.0, 1.0) * 0.16;
+  col += vec3(0.15, 0.9, 0.5) * clamp(grid, 0.0, 1.0) * 0.11;
   // terminator glow and atmosphere rim
   col += vec3(1.0, 0.45, 0.15) * exp(-abs(light) * 18.0) * 0.12;
   float fres = pow(1.0 - z, 2.5);
-  col = mix(col, vec3(0.3, 1.0, 0.6), fres * 0.75);
+  col = mix(col, vec3(0.3, 1.0, 0.6), fres * 0.55);
   color = vec4(col, 1.0);
 }`;
+
+function withAlpha(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// A small spacecraft: gold-foil bus, two solar wings with cells, a dish antenna and blinking nav lights.
+// angle orients the wings; scale 1 is about 56 px wide.
+function drawSatellite(ctx, x, y, angle, scale, color, time, seed) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
+  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 26);
+  halo.addColorStop(0, withAlpha(color, 0.28)); halo.addColorStop(1, withAlpha(color, 0));
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+  // truss
+  ctx.strokeStyle = "#9a9a9a"; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke();
+  // solar wings
+  const glint = ((time / 2600 + seed) % 1.6) - 0.3;
+  for (const side of [-1, 1]) {
+    const x0 = side > 0 ? 8 : -28, w = 20, h = 11;
+    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, "#26262e"); g.addColorStop(0.5, "#3a3a46"); g.addColorStop(1, "#16161b");
+    ctx.fillStyle = g; ctx.fillRect(x0, -h / 2, w, h);
+    ctx.strokeStyle = withAlpha(color, 0.45); ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 1; i < 5; i++) { ctx.moveTo(x0 + i * w / 5, -h / 2); ctx.lineTo(x0 + i * w / 5, h / 2); }
+    ctx.moveTo(x0, 0); ctx.lineTo(x0 + w, 0);
+    ctx.stroke();
+    if (glint > 0 && glint < 1) {
+      const gx = x0 + glint * w;
+      const sheen = ctx.createLinearGradient(gx - 5, 0, gx + 5, 0);
+      sheen.addColorStop(0, "rgba(255,255,255,0)"); sheen.addColorStop(0.5, "rgba(255,255,255,.45)"); sheen.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheen; ctx.fillRect(Math.max(x0, gx - 5), -h / 2, Math.min(10, x0 + w - Math.max(x0, gx - 5)), h);
+    }
+    ctx.strokeStyle = withAlpha(color, 0.9); ctx.lineWidth = 0.8; ctx.strokeRect(x0, -h / 2, w, h);
+  }
+  // bus with gold foil
+  const foil = ctx.createLinearGradient(-6, -6, 6, 6);
+  foil.addColorStop(0, "#ffe7a3"); foil.addColorStop(0.45, "#d4a23a"); foil.addColorStop(1, "#6e4f12");
+  ctx.fillStyle = foil; ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.roundRect(-6, -6, 12, 12, 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "rgba(60,40,0,.55)"; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(-6, -2); ctx.lineTo(6, -2); ctx.moveTo(-6, 2.5); ctx.lineTo(6, 2.5); ctx.moveTo(-1, -6); ctx.lineTo(-1, 6); ctx.stroke();
+  // dish antenna
+  ctx.strokeStyle = "#cfcfcf"; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -9); ctx.stroke();
+  ctx.fillStyle = "#e9e9e9";
+  ctx.beginPath(); ctx.ellipse(0, -10.5, 5, 2, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = withAlpha(color, 1); ctx.beginPath(); ctx.arc(0, -13.5, 1.1, 0, Math.PI * 2); ctx.fill();
+  // nav lights
+  const on = ((time / 1000 + seed) % 1.3) < 0.14;
+  for (const [lx, c] of [[-28, "#f43f5e"], [28, color]]) {
+    ctx.fillStyle = on ? c : withAlpha(c, 0.35);
+    if (on) { ctx.shadowColor = c; ctx.shadowBlur = 8; }
+    ctx.beginPath(); ctx.arc(lx, 0, 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+}
 
 class OrbitGlobe {
   constructor(host) {
@@ -71,7 +131,16 @@ class OrbitGlobe {
     this.hover = null;
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.stars = Array.from({length: 220}, () => ({x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + 0.2, p: Math.random() * 6}));
-    this.orbit = {inc: 51.6 * Math.PI / 180, node: 0.3, phase: 0, alt: 0.32};
+    const deg = Math.PI / 180;
+    // The crawler plus a small constellation. inc/node in radians, alt in globe radii, speed in rad/s.
+    this.orbits = [
+      {id: "CRAWLER-01", inc: 51.6 * deg, node: 0.3, alt: 0.32, speed: 0.35, phase: 0, color: "#38ff95", size: 1.15, main: true},
+      {id: "RECON-02", inc: 97.8 * deg, node: 1.7, alt: 0.2, speed: 0.48, phase: 2.1, color: "#facc15", size: 0.78},
+      {id: "SIGINT-03", inc: 28.5 * deg, node: -0.9, alt: 0.46, speed: 0.26, phase: 4.0, color: "#a78bfa", size: 0.85},
+      {id: "OSINT-04", inc: 64.8 * deg, node: 2.6, alt: 0.38, speed: 0.31, phase: 1.0, color: "#f472b6", size: 0.75},
+      {id: "RELAY-05", inc: 4 * deg, node: 0, alt: 0.66, speed: 0.15, phase: 3.3, color: "#e5e5e5", size: 0.7},
+    ];
+    this.orbit = this.orbits[0];
     this.groundTrack = [];
     this.initGL();
     this.resize();
@@ -207,7 +276,7 @@ class OrbitGlobe {
       this.view.lat += (this.goal.lat - this.view.lat) * Math.min(1, dt * 2.5);
       if (Math.abs(d) < 0.002 && Math.abs(this.goal.lat - this.view.lat) < 0.002) this.goal = null;
     } else if (this.spin && !this.reduced) this.view.lon += dt * 0.08;
-    if (!this.reduced) this.orbit.phase += dt * 0.35;
+    if (!this.reduced) for (const o of this.orbits) o.phase += dt * o.speed;
     this.drawGlobe(time);
     this.drawOverlay(time);
   }
@@ -249,26 +318,27 @@ class OrbitGlobe {
       ctx.fillStyle = `rgba(200,225,255,${tw * 0.7})`;
       ctx.fillRect(x, y, s.r, s.r);
     }
-    // Orbit ring (back half first, faint; front half bright)
-    const orbitPoint = (phase, lift) => {
-      const {inc, node} = this.orbit;
-      const x = Math.cos(phase), y = Math.sin(phase) * Math.sin(inc), z = Math.sin(phase) * Math.cos(inc);
-      const c = Math.cos(node), s = Math.sin(node);
+    // Orbit rings (back half dashed and faint, front half brighter)
+    const orbitPoint = (o, phase, lift) => {
+      const x = Math.cos(phase), y = Math.sin(phase) * Math.sin(o.inc), z = Math.sin(phase) * Math.cos(o.inc);
+      const c = Math.cos(o.node), s = Math.sin(o.node);
       return this.project([x * c + z * s, y, -x * s + z * c], lift);
     };
-    const lift = 1 + this.orbit.alt;
-    for (const front of [false, true]) {
-      ctx.beginPath();
-      let pen = false;
-      for (let i = 0; i <= 160; i++) {
-        const p = orbitPoint(i / 160 * Math.PI * 2, lift);
-        const hidden = p.z < 0 && Math.hypot(p.x - cx, p.y - cy) < R;
-        if ((p.z >= 0) === front && !hidden) { pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; } else pen = false;
+    const hiddenBehind = p => p.z < 0 && Math.hypot(p.x - cx, p.y - cy) < R;
+    for (const o of this.orbits) {
+      const lift = 1 + o.alt;
+      for (const front of [false, true]) {
+        ctx.beginPath();
+        let pen = false;
+        for (let i = 0; i <= 160; i++) {
+          const p = orbitPoint(o, i / 160 * Math.PI * 2, lift);
+          if ((p.z >= 0) === front && !hiddenBehind(p)) { pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; } else pen = false;
+        }
+        ctx.strokeStyle = withAlpha(o.color, o.main ? (front ? 0.5 : 0.13) : (front ? 0.2 : 0.06));
+        ctx.lineWidth = o.main && front ? 1.2 : 1;
+        ctx.setLineDash(front ? [] : [3, 5]);
+        ctx.stroke();
       }
-      ctx.strokeStyle = front ? "rgba(120,255,183,.55)" : "rgba(120,255,183,.14)";
-      ctx.lineWidth = front ? 1.2 : 1;
-      ctx.setLineDash(front ? [] : [3, 5]);
-      ctx.stroke();
     }
     ctx.setLineDash([]);
     // Arcs between the target server and linked hosts
@@ -321,7 +391,7 @@ class OrbitGlobe {
         const text = p.host + (p.city ? " · " + p.city : "");
         ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
         const w = ctx.measureText(text).width;
-        ctx.fillStyle = "rgba(12,19,15,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(94,255,169,.6)";
+        ctx.fillStyle = "rgba(7,7,7,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(94,255,169,.6)";
         ctx.beginPath(); ctx.roundRect(s.x + 10, s.y - 22, w + 12, 18, 4); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#e8fff3"; ctx.textAlign = "left";
         ctx.fillText(text, s.x + 16, s.y - 9);
@@ -330,14 +400,13 @@ class OrbitGlobe {
     };
     for (const p of this.points) drawMarker(p, false);
     if (this.target) drawMarker(this.target, true);
-    // Crawler satellite: ground track, then the satellite with a callout
-    const sat = orbitPoint(this.orbit.phase, lift);
-    const surface = orbitPoint(this.orbit.phase, 1);
+    // Ground track of the crawler
+    const main = this.orbit, lift = 1 + main.alt;
     if (!this.reduced && (!this.trackTime || time - this.trackTime > 120)) {
       this.trackTime = time;
-      const {inc, node} = this.orbit, ph = this.orbit.phase;
-      const x = Math.cos(ph), y = Math.sin(ph) * Math.sin(inc), z = Math.sin(ph) * Math.cos(inc);
-      const c = Math.cos(node), s = Math.sin(node);
+      const ph = main.phase;
+      const x = Math.cos(ph), y = Math.sin(ph) * Math.sin(main.inc), z = Math.sin(ph) * Math.cos(main.inc);
+      const c = Math.cos(main.node), s = Math.sin(main.node);
       this.groundTrack.push([x * c + z * s, y, -x * s + z * c]);
       if (this.groundTrack.length > 60) this.groundTrack.shift();
     }
@@ -345,31 +414,54 @@ class OrbitGlobe {
     for (let i = 1; i < this.groundTrack.length; i++) {
       const a = this.project(this.groundTrack[i - 1]), b = this.project(this.groundTrack[i]);
       if (a.z <= 0 || b.z <= 0) continue;
-      ctx.strokeStyle = `rgba(94,231,255,${0.5 * i / this.groundTrack.length})`;
+      ctx.strokeStyle = withAlpha(main.color, 0.45 * i / this.groundTrack.length);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
-    const satHidden = sat.z < 0 && Math.hypot(sat.x - cx, sat.y - cy) < R;
-    if (!satHidden) {
-      if (surface.z > 0) {
-        ctx.strokeStyle = "rgba(94,255,169,.25)"; ctx.setLineDash([2, 3]);
-        ctx.beginPath(); ctx.moveTo(sat.x, sat.y); ctx.lineTo(surface.x, surface.y); ctx.stroke(); ctx.setLineDash([]);
+    // Satellites, far ones first
+    const sats = this.orbits.map(o => ({o, p: orbitPoint(o, o.phase, 1 + o.alt), ahead: orbitPoint(o, o.phase + 0.02, 1 + o.alt)}))
+      .sort((a, b) => a.p.z - b.p.z);
+    let sat = null;
+    for (const {o, p, ahead} of sats) {
+      if (hiddenBehind(p)) continue;
+      const olift = 1 + o.alt;
+      // comet trail
+      for (let k = 1; k <= 22; k++) {
+        const q = orbitPoint(o, o.phase - k * 0.012, olift);
+        if (hiddenBehind(q)) break;
+        ctx.fillStyle = withAlpha(o.color, 0.4 * (1 - k / 22));
+        ctx.beginPath(); ctx.arc(q.x, q.y, (o.main ? 1.8 : 1.3) * (1 - k / 30), 0, Math.PI * 2); ctx.fill();
       }
-      ctx.save(); ctx.translate(sat.x, sat.y);
-      ctx.shadowColor = "#5effa9"; ctx.shadowBlur = 14;
-      ctx.fillStyle = "#2b3f35"; ctx.strokeStyle = "#7dfcb8"; ctx.lineWidth = 1;
-      ctx.fillRect(-15, -3, 10, 6); ctx.strokeRect(-15, -3, 10, 6);
-      ctx.fillRect(5, -3, 10, 6); ctx.strokeRect(5, -3, 10, 6);
-      ctx.fillStyle = "#e0feee"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      if (o.main) {
+        sat = p;
+        const surface = orbitPoint(o, o.phase, 1);
+        if (surface.z > 0) {
+          ctx.strokeStyle = withAlpha(o.color, 0.3); ctx.setLineDash([2, 3]); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(surface.x, surface.y); ctx.stroke(); ctx.setLineDash([]);
+          const ping = this.reduced ? 0.5 : (time / 1400) % 1;
+          ctx.strokeStyle = withAlpha(o.color, 0.6 * (1 - ping));
+          ctx.beginPath(); ctx.ellipse(surface.x, surface.y, 3 + ping * 16, (3 + ping * 16) * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      const depth = Math.max(0, Math.min(1, (p.z / olift + 1) / 2));
+      ctx.globalAlpha = p.z < 0 ? 0.55 : 1;
+      drawSatellite(ctx, p.x, p.y, Math.atan2(ahead.y - p.y, ahead.x - p.x) + Math.PI / 2, o.size * (0.72 + 0.45 * depth), o.color, time, o.phase * 7);
+      if (!o.main) {
+        ctx.font = "600 9px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = "left";
+        ctx.fillStyle = withAlpha(o.color, 0.75);
+        ctx.fillText(o.id, p.x + 14, p.y - 10);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (sat) {
       if (this.callout) {
         ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
         const lines = this.callout;
         const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18;
-        const bx = sat.x + (sat.x > cx ? 18 : -18 - w), by = sat.y - 14 - lines.length * 15;
-        ctx.fillStyle = "rgba(12,19,15,.9)"; ctx.strokeStyle = "rgba(94,255,169,.45)";
+        const bx = sat.x + (sat.x > cx ? 26 : -26 - w), by = sat.y - 18 - lines.length * 15;
+        ctx.fillStyle = "rgba(7,7,7,.9)"; ctx.strokeStyle = "rgba(94,255,169,.45)";
         ctx.beginPath(); ctx.roundRect(bx, by, w, lines.length * 15 + 10, 6); ctx.fill(); ctx.stroke();
         ctx.textAlign = "left";
-        lines.forEach((l, i) => { ctx.fillStyle = i ? "#abc0b2" : "#e8fff3"; ctx.font = (i ? "" : "600 ") + "11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.fillText(l, bx + 9, by + 17 + i * 15); });
+        lines.forEach((l, i) => { ctx.fillStyle = i ? "#b5b5b5" : "#e8fff3"; ctx.font = (i ? "" : "600 ") + "11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.fillText(l, bx + 9, by + 17 + i * 15); });
       }
     }
   }

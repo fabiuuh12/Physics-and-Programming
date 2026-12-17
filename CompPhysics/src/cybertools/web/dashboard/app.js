@@ -520,7 +520,7 @@ function sparkline(closes, vwap) {
   if (vwap) {
     const v = document.createElementNS(ns, "line");
     v.setAttribute("x1", 0); v.setAttribute("x2", 300); v.setAttribute("y1", y(vwap)); v.setAttribute("y2", y(vwap));
-    v.setAttribute("stroke", "#828f86"); v.setAttribute("stroke-dasharray", "4 4"); v.setAttribute("vector-effect", "non-scaling-stroke");
+    v.setAttribute("stroke", "#888888"); v.setAttribute("stroke-dasharray", "4 4"); v.setAttribute("vector-effect", "non-scaling-stroke");
     const t = document.createElementNS(ns, "title"); t.textContent = "VWAP " + fmt(vwap); v.append(t);
     svg.append(v);
   }

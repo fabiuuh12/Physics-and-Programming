@@ -8,7 +8,7 @@ const TYPES = {
   email:    {label: "Email",    color: "#60a5fa"},
   domain:   {label: "Domain",   color: "#a78bfa"},
   ticker:   {label: "Ticker",   color: "#f472b6"},
-  document: {label: "Document", color: "#e7e9e8"},
+  document: {label: "Document", color: "#e8e8e8"},
   phone:    {label: "Phone",    color: "#94a3b8"},
   ip:       {label: "IP",       color: "#ef4444"},
 };
@@ -198,7 +198,7 @@ class OrbitGraph {
         ctx.lineWidth = 1.5 * line;
       } else {
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = focus ? "rgba(78,92,83,.10)" : structural ? "rgba(154,176,161,.42)" : "rgba(105,120,110,.20)";
+        ctx.strokeStyle = focus ? "rgba(85,85,85,.10)" : structural ? "rgba(165,165,165,.42)" : "rgba(112,112,112,.20)";
         ctx.lineWidth = (structural ? 1.2 : 0.7) * line;
       }
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(ex, ey); ctx.stroke();
@@ -268,7 +268,7 @@ class OrbitGraph {
       ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
       if (n.type === "page" && n.status === "queued") {
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#0d1410"; ctx.fill();
+        ctx.fillStyle = "#070707"; ctx.fill();
         ctx.setLineDash([2 * line, 2 * line]);
         ctx.strokeStyle = color; ctx.lineWidth = 1.4 * line; ctx.stroke();
         ctx.setLineDash([]);
@@ -345,7 +345,7 @@ class OrbitGraph {
     // Screen-space dot grid that pans with the view.
     const step = 34 * Math.max(0.6, Math.min(1.6, this.view.k));
     const ox = ((this.view.x % step) + step) % step, oy = ((this.view.y % step) + step) % step;
-    ctx.fillStyle = "rgba(134,156,141,.10)";
+    ctx.fillStyle = "rgba(145,145,145,.10)";
     for (let x = ox; x < width; x += step) for (let y = oy; y < height; y += step) ctx.fillRect(x, y, 1.2, 1.2);
     const glow = ctx.createRadialGradient(width / 2, height * 0.45, 0, width / 2, height * 0.45, Math.max(width, height) * 0.7);
     glow.addColorStop(0, this.crawling ? "rgba(56,255,149,.07)" : "rgba(56,255,149,.04)");
@@ -395,11 +395,11 @@ class OrbitGraph {
       const text = label.length > 34 ? label.slice(0, 33) + "…" : label;
       const offset = this.radius(n) * this.view.k + 15;
       const w = ctx.measureText(text).width;
-      ctx.fillStyle = "rgba(11,18,14,.9)";
+      ctx.fillStyle = "rgba(7,7,7,.9)";
       ctx.strokeStyle = (TYPES[n.type]?.color || "#888") + (important ? "aa" : "55");
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect(x - w / 2 - 6, y + offset - 11, w + 12, 16, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = important ? "#f4fbf7" : "#c7d1ca";
+      ctx.fillStyle = important ? "#f4fbf7" : "#cccccc";
       ctx.fillText(text, x, y + offset + 1);
     }
   }
