@@ -122,12 +122,31 @@ const footprintView = (() => {
   const schedule = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; paintCounts(); paintCats(); paintFound(); paintOthers(); }); };
 
   // ------------------------------------------------------------ scans
+  const HANDLE = /^[A-Za-z0-9._-]{1,40}$/;
+  // A full name or a handle with spaces or symbols: offer the usual username forms of it.
+  function suggest(raw) {
+    const parts = raw.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+    const options = [];
+    const add = v => { if (HANDLE.test(v) && !options.includes(v)) options.push(v); };
+    if (parts.length > 1) {
+      const [first, last] = [parts[0], parts[parts.length - 1]];
+      for (const sep of ["", ".", "_", "-"]) add(parts.join(sep));
+      add(first[0] + last); add(first + last[0]); add(last + first); add(last + "." + first);
+    } else if (parts.length) add(parts[0]);
+    meter.hidden = true; put(counts); put(cats);
+    status.className = "fp-status";
+    put(status, "Usernames can't contain spaces or symbols, so this scan checks one handle at a time. ",
+      options.length ? ["Common forms of “" + raw + "”: ", options.slice(0, 8).map(v => h("button", {type: "button", class: "mini fp-suggest", onclick: () => { input.value = v; run(); }}, "@" + v))] : "Enter a handle such as jane_doe.");
+  }
+
   async function run() {
-    username = input.value.trim().replace(/^@/, "");
-    if (!username) return;
+    const raw = input.value.trim().replace(/^@/, "");
+    if (!raw) return;
     if (!own.checked) { status.className = "fp-status bad"; status.textContent = "⚠ Confirm that this is your own username, or a brand or organisation you manage."; return; }
+    if (/\s/.test(raw) || !HANDLE.test(raw)) { suggest(raw); return; }
+    username = raw;
     results = []; total = 0; category = "all";
-    put(found); put(others); put(lookalikePanel); put(exportRow); put(cats);
+    put(found); put(others); put(lookalikePanel); put(exportRow); put(cats); put(counts);
     go.disabled = true; stop.hidden = false; meter.hidden = false;
     status.className = "fp-status"; status.textContent = "Loading the site list…";
     controller = new AbortController();
@@ -145,7 +164,8 @@ const footprintView = (() => {
       go.disabled = false; stop.hidden = true; controller = null;
       schedule();
       if (results.length) offerNext();
-      if (typeof logEvent === "function") logEvent(`Footprint of @${username}: ${by("found").length} accounts found`);
+      if (results.length && typeof logEvent === "function") logEvent(`Footprint of @${username}: ${by("found").length} accounts found`);
+      if (!results.length) { meter.hidden = true; put(counts); put(cats); }
     }
   }
   stop.onclick = () => controller?.abort();

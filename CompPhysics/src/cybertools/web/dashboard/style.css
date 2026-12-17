@@ -958,3 +958,4 @@ pre.hex{margin:0;font:11px/1.5 var(--mono);color:color-mix(in srgb,var(--accent)
 .fp-cell.found a{color:#fb7185;font-weight:700}.fp-cell.free{color:#4ade80}.fp-cell.unknown,.fp-cell.error,.fp-cell.wait{color:var(--faint)}
 .fp-breach input{flex:1;min-width:220px;max-width:360px;font:12px var(--mono)}
 .fp-credit{margin-top:6px}
+.fp-suggest{margin:4px 6px 0 0;color:var(--accent)}
