@@ -20,7 +20,10 @@ void main(){
   if (r2 > 1.0) {
     float d = sqrt(r2) - 1.0;
     float glow = exp(-d * 11.0) * 0.6 + exp(-d * 34.0) * 0.55;
-    color = vec4(vec3(0.22, 1.0, 0.58) * glow, glow);
+    float hue = 0.5 + 0.5 * sin(atan(p.y, p.x) * 2.0 + time * 0.35);
+    vec3 rim = mix(vec3(0.65, 0.55, 0.98), vec3(0.18, 0.83, 0.75), hue);  // violet <-> teal aurora
+    rim = mix(rim, vec3(1.0, 0.31, 0.85), smoothstep(0.7, 1.0, 0.5 + 0.5 * sin(atan(p.y, p.x) * 3.0 - time * 0.22)) * 0.5);
+    color = vec4(rim * glow, glow);
     return;
   }
   float z = sqrt(1.0 - r2);
@@ -46,11 +49,12 @@ void main(){
   // graticule
   float gx = abs(fract(lon / (PI / 12.0)) - 0.5), gy = abs(fract(lat / (PI / 12.0)) - 0.5);
   float grid = (1.0 - smoothstep(0.0, 0.012 / max(z, 0.15), 0.5 - gx)) + (1.0 - smoothstep(0.0, 0.012 / max(z, 0.15), 0.5 - gy));
-  col += vec3(0.15, 0.9, 0.5) * clamp(grid, 0.0, 1.0) * 0.11;
+  col += vec3(0.75) * clamp(grid, 0.0, 1.0) * 0.06;
   // terminator glow and atmosphere rim
   col += vec3(1.0, 0.45, 0.15) * exp(-abs(light) * 18.0) * 0.12;
   float fres = pow(1.0 - z, 2.5);
-  col = mix(col, vec3(0.3, 1.0, 0.6), fres * 0.55);
+  float rh = 0.5 + 0.5 * sin(atan(p.y, p.x) * 2.0 + time * 0.35);
+  col = mix(col, mix(vec3(0.65, 0.55, 0.98), vec3(0.18, 0.83, 0.75), rh), fres * 0.55);
   color = vec4(col, 1.0);
 }`;
 
@@ -355,7 +359,7 @@ class OrbitGlobe {
         pts.push(p);
       }
       ctx.lineWidth = 1.3;
-      ctx.strokeStyle = "rgba(94,255,169,.55)"; ctx.shadowColor = "#38ff95"; ctx.shadowBlur = 6;
+      ctx.strokeStyle = "rgba(45,212,191,.6)"; ctx.shadowColor = "#2dd4bf"; ctx.shadowBlur = 6;
       ctx.beginPath();
       let pen = false;
       for (const p of pts) { if (p.hidden) { pen = false; continue; } pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; }
@@ -365,7 +369,7 @@ class OrbitGlobe {
         const k = Math.floor(((time / 1600 + arc.seed) % 1) * 48);
         const p = pts[k];
         if (!p.hidden) {
-          ctx.fillStyle = "#e0ffee"; ctx.shadowColor = "#5effa9"; ctx.shadowBlur = 10;
+          ctx.fillStyle = "#e6fffb"; ctx.shadowColor = "#2dd4bf"; ctx.shadowBlur = 10;
           ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
         }
       }
@@ -381,7 +385,7 @@ class OrbitGlobe {
         ctx.strokeStyle = `rgba(250,204,21,${1 - phase})`; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(s.x, s.y, 6 + phase * 22, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = main ? "#facc15" : "#5effa9";
+      ctx.fillStyle = main ? "#facc15" : "#2dd4bf";
       ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
       ctx.beginPath(); ctx.arc(s.x, s.y, main ? 5 : 3.4, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
@@ -391,7 +395,7 @@ class OrbitGlobe {
         const text = p.host + (p.city ? " · " + p.city : "");
         ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
         const w = ctx.measureText(text).width;
-        ctx.fillStyle = "rgba(7,7,7,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(94,255,169,.6)";
+        ctx.fillStyle = "rgba(7,7,7,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(45,212,191,.6)";
         ctx.beginPath(); ctx.roundRect(s.x + 10, s.y - 22, w + 12, 18, 4); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#e8fff3"; ctx.textAlign = "left";
         ctx.fillText(text, s.x + 16, s.y - 9);

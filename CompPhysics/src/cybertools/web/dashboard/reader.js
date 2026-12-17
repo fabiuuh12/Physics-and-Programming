@@ -13,7 +13,7 @@ const reader = (() => {
   const $r = id => document.getElementById(id);
   const stage = $r("readerStage"), scroll = $r("readerScroll"), doc = $r("readerDoc");
   const canvas = $r("readerCanvas"), ctx = canvas.getContext("2d"), fx = $r("readerFx");
-  const spider = new Spider({scale: 1.25});
+  const spider = new Spider({scale: 1.25, color: "#fdba74", glow: "rgba(251,146,60,.6)"});
   spider.speed = 360;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const found = [];                // every catch this session, newest last
@@ -285,7 +285,7 @@ const reader = (() => {
     ctx.lineWidth = 1.1;
     for (const [key, list] of groups) {
       if (list.length < 2) continue;
-      const color = key.startsWith("figure") ? "rgba(250,204,21,.55)" : "rgba(56,255,149,.55)";
+      const color = key.startsWith("figure") ? "rgba(250,204,21,.55)" : "rgba(251,146,60,.55)";
       ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 6;
       for (let i = 1; i < list.length; i++) {
         const a = list[i - 1], b = list[i];

@@ -80,7 +80,7 @@ The header's **THREAT** level counts additions to CISA's Known Exploited Vulnera
 
 Everything except the port check is passive: it reads what a site already publishes or queries public databases. Use the port check only on hosts you own or have written permission to test; probing other people's systems can be illegal. Audit grades are heuristics for comparing configurations, not a penetration test.
 
-The console opens with a short boot sequence once per browser session (click or press a key to skip). The tab icon and the rail logo are animated (the globe turns and a satellite circles it; the tab icon's ring pulses during a crawl). With reduced motion enabled in the operating system, it skips the boot sequence, logo glitch and these animations.
+The console opens with a short boot sequence once per browser session (click or press a key to skip). Each view has its own colour (Mission violet, Graph green, Reader orange, Security magenta, Entities yellow, Sources teal, Markets white, Lookup rose), shown in the side rail and used for that view's buttons and highlights. The tab icon and the rail logo are animated (the globe turns and a satellite circles it; the tab icon's ring pulses during a crawl). With reduced motion enabled in the operating system, it skips the boot sequence, logo glitch and these animations.
 
 During a crawl, the same spider walks across the graph to each page as it is fetched. Its legs are solved with two-bone inverse kinematics and step in an alternating tetrapod gait, following the technique of [lulu38m/spider-crawler (MIT)](https://github.com/lulu38m/spider-crawler) with ORBIT's own implementation. With reduced motion enabled in the operating system, the spider jumps between targets instead of walking.
 

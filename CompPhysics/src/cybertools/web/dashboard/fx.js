@@ -34,7 +34,7 @@
       grad.addColorStop(0, "#2a3a30"); grad.addColorStop(1, "#020202");
       g.fillStyle = grad; g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.fill();
       g.save(); g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.clip();
-      g.strokeStyle = "rgba(56,255,149,.6)"; g.lineWidth = 1.3;
+      g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 1.3;
       for (let k = 0; k < 3; k++) {
         const rx = Math.abs(Math.cos(spin + k * Math.PI / 3)) * 17;
         g.beginPath(); g.ellipse(32, 32, Math.max(rx, 0.5), 17, 0, 0, Math.PI * 2); g.stroke();
@@ -42,8 +42,10 @@
       g.beginPath(); g.moveTo(15, 32); g.lineTo(49, 32); g.moveTo(17, 24); g.lineTo(47, 24); g.moveTo(17, 40); g.lineTo(47, 40); g.stroke();
       g.restore();
       const pulse = live ? 0.55 + 0.45 * Math.sin(t * 0.5) : 1;
-      g.strokeStyle = `rgba(56,255,149,${pulse})`; g.lineWidth = 2.6;
-      g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.stroke();
+      const ring = g.createLinearGradient(15, 15, 49, 49);
+      ring.addColorStop(0, "#38ff95"); ring.addColorStop(0.5, "#a78bfa"); ring.addColorStop(1, "#ff4fd8");
+      g.globalAlpha = pulse; g.strokeStyle = ring; g.lineWidth = 2.8;
+      g.beginPath(); g.arc(32, 32, 17, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
       // orbit path (front) and satellite
       g.save(); g.translate(32, 32); g.rotate(-0.42);
       g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 1.8;
@@ -51,7 +53,7 @@
       const sx = Math.cos(orbit) * 28, sy = Math.sin(orbit) * 10;
       if (!(Math.sin(orbit) < 0 && Math.abs(sx) < 17)) {
         g.translate(sx, sy);
-        g.fillStyle = "#2b2b34"; g.strokeStyle = "#38ff95"; g.lineWidth = 1;
+        g.fillStyle = "#2b2b34"; g.strokeStyle = "#2dd4bf"; g.lineWidth = 1;
         g.fillRect(-10, -2.8, 6, 5.6); g.strokeRect(-10, -2.8, 6, 5.6);
         g.fillRect(4, -2.8, 6, 5.6); g.strokeRect(4, -2.8, 6, 5.6);
         g.fillStyle = "#e8b84a"; g.fillRect(-3.4, -3.4, 6.8, 6.8);

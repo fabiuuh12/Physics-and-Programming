@@ -430,6 +430,7 @@ $("exportCsv").onclick = () => {
 
 // ---------------- views ----------------
 function showView(name) {
+  document.documentElement.dataset.view = name;
   for (const button of document.querySelectorAll(".rail button[data-view]")) {
     button.setAttribute("aria-pressed", String(button.dataset.view === name));
   }
