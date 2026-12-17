@@ -232,8 +232,12 @@ class OrbitGlobe {
   setData({target, hosts}) {
     this.target = target ? {...target, kind: "target"} : null;
     this.points = (hosts || []).map(h => ({...h, kind: "host"}));
+    // Arcs keep their launch time across updates; new ones launch one after another from the target.
+    const born = new Map((this.arcs || []).map(a => [a.to.host, a.born]));
+    let fresh = 0;
+    const now = performance.now();
     this.arcs = this.target ? this.points.filter(p => Math.abs(p.lat - this.target.lat) + Math.abs(p.lon - this.target.lon) > 0.5)
-      .map((p, i) => ({from: this.target, to: p, seed: i * 0.137})) : [];
+      .map((p, i) => ({from: this.target, to: p, seed: i * 0.137, born: born.get(p.host) ?? now + 220 * fresh++})) : [];
     if (this.target) this.focus(this.target.lat, this.target.lon);
   }
 
@@ -358,13 +362,26 @@ class OrbitGlobe {
         p.hidden = p.z < 0 && Math.hypot(p.x - cx, p.y - cy) < R;
         pts.push(p);
       }
-      ctx.lineWidth = 1.3;
-      ctx.strokeStyle = "rgba(45,212,191,.6)"; ctx.shadowColor = "#2dd4bf"; ctx.shadowBlur = 6;
+      // launch: the arc draws itself from the target to the host, then lands with a burst
+      const age = this.reduced ? 1e9 : time - arc.born;
+      if (age < 0) continue;
+      const grow = Math.min(1, age / 900), reach = Math.max(1, Math.round((1 - (1 - grow) ** 3) * 48));
+      ctx.lineWidth = grow < 1 ? 2 : 1.3;
+      ctx.strokeStyle = grow < 1 ? "rgba(153,246,228,.9)" : "rgba(45,212,191,.6)"; ctx.shadowColor = "#2dd4bf"; ctx.shadowBlur = grow < 1 ? 12 : 6;
       ctx.beginPath();
       let pen = false;
-      for (const p of pts) { if (p.hidden) { pen = false; continue; } pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; }
+      for (const p of pts.slice(0, reach + 1)) { if (p.hidden) { pen = false; continue; } pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; }
       ctx.stroke();
       ctx.shadowBlur = 0;
+      if (grow < 1) {
+        const head = pts[reach];
+        if (!head.hidden) { ctx.fillStyle = "#f0fdfa"; ctx.shadowColor = "#2dd4bf"; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(head.x, head.y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; }
+        continue;
+      }
+      if (age < 2000) {
+        const t = (age - 900) / 1100, end = pts[48];
+        if (!end.hidden) { ctx.strokeStyle = `rgba(45,212,191,${0.9 * (1 - t)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(end.x, end.y, 4 + t * 26, 0, Math.PI * 2); ctx.stroke(); }
+      }
       if (!this.reduced) {
         const k = Math.floor(((time / 1600 + arc.seed) % 1) * 48);
         const p = pts[k];
@@ -393,7 +410,7 @@ class OrbitGlobe {
       ctx.beginPath(); ctx.arc(s.x, s.y, main ? 5 : 3.4, 0, Math.PI * 2); ctx.stroke();
       if (main || this.hover === p) {
         const text = p.host + (p.city ? " · " + p.city : "");
-        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.font = "12.5px ui-monospace, SFMono-Regular, Menlo, monospace";
         const w = ctx.measureText(text).width;
         ctx.fillStyle = "rgba(7,7,7,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(45,212,191,.6)";
         ctx.beginPath(); ctx.roundRect(s.x + 10, s.y - 22, w + 12, 18, 4); ctx.fill(); ctx.stroke();
@@ -429,11 +446,11 @@ class OrbitGlobe {
       if (hiddenBehind(p)) continue;
       const olift = 1 + o.alt;
       // comet trail
-      for (let k = 1; k <= 22; k++) {
-        const q = orbitPoint(o, o.phase - k * 0.012, olift);
+      for (let k = 1; k <= 40; k++) {
+        const q = orbitPoint(o, o.phase - k * 0.01, olift);
         if (hiddenBehind(q)) break;
-        ctx.fillStyle = withAlpha(o.color, 0.4 * (1 - k / 22));
-        ctx.beginPath(); ctx.arc(q.x, q.y, (o.main ? 1.8 : 1.3) * (1 - k / 30), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = withAlpha(o.color, 0.5 * (1 - k / 40) ** 1.4);
+        ctx.beginPath(); ctx.arc(q.x, q.y, (o.main ? 2.2 : 1.6) * (1 - k / 52), 0, Math.PI * 2); ctx.fill();
       }
       if (o.main) {
         sat = p;
@@ -450,7 +467,7 @@ class OrbitGlobe {
       ctx.globalAlpha = p.z < 0 ? 0.55 : 1;
       drawSatellite(ctx, p.x, p.y, Math.atan2(ahead.y - p.y, ahead.x - p.x) + Math.PI / 2, o.size * (0.72 + 0.45 * depth), o.color, time, o.phase * 7);
       if (!o.main) {
-        ctx.font = "600 9px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = "left";
+        ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = "left";
         ctx.fillStyle = withAlpha(o.color, 0.75);
         ctx.fillText(o.id, p.x + 14, p.y - 10);
       }
@@ -458,14 +475,14 @@ class OrbitGlobe {
     }
     if (sat) {
       if (this.callout) {
-        ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.font = "600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace";
         const lines = this.callout;
         const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18;
         const bx = sat.x + (sat.x > cx ? 26 : -26 - w), by = sat.y - 18 - lines.length * 15;
         ctx.fillStyle = "rgba(7,7,7,.9)"; ctx.strokeStyle = "rgba(94,255,169,.45)";
         ctx.beginPath(); ctx.roundRect(bx, by, w, lines.length * 15 + 10, 6); ctx.fill(); ctx.stroke();
         ctx.textAlign = "left";
-        lines.forEach((l, i) => { ctx.fillStyle = i ? "#b5b5b5" : "#e8fff3"; ctx.font = (i ? "" : "600 ") + "11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.fillText(l, bx + 9, by + 17 + i * 15); });
+        lines.forEach((l, i) => { ctx.fillStyle = i ? "#b5b5b5" : "#e8fff3"; ctx.font = (i ? "" : "600 ") + "12.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.fillText(l, bx + 9, by + 17 + i * 15); });
       }
     }
   }

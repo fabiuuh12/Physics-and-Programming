@@ -10,6 +10,7 @@
 <script defer src="/spider.js"></script>
 <script defer src="/graph.js"></script>
 <script defer src="/globe.js"></script>
+<script defer src="/motion.js"></script>
 <script defer src="/app.js"></script>
 <script defer src="/reader.js"></script>
 <script defer src="/mission.js"></script>
@@ -20,7 +21,8 @@
 <script defer src="/fx.js"></script>
 </head>
 <body>
-<nav class="rail" aria-label="Views">
+<nav class="rail has-glow" aria-label="Views">
+  <div class="rail-glow" aria-hidden="true"></div>
   <div class="mark" aria-hidden="true"><svg viewBox="0 0 48 48">
     <defs>
       <radialGradient id="markCore" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#1f2b24"/><stop offset="1" stop-color="#030303"/></radialGradient>
@@ -63,7 +65,7 @@
       <label class="field narrow"><span>Pages</span><input id="limit" type="number" min="1" max="100" required></label>
       <button id="start" class="primary" disabled>Launch crawl</button>
     </form>
-    <div class="status"><button id="threat" class="threat" type="button" hidden><span class="tl">THREAT</span><span class="bars"></span><b>—</b></button><span id="statusPill" class="pill idle"><i class="dot"></i><span id="state">Idle</span></span><time id="clock">UTC --:--:--</time></div>
+    <div class="status"><button id="cmdOpen" class="cmd-open" type="button" title="Command palette">⌘K <span>Commands</span></button><button id="threat" class="threat" type="button" hidden><span class="tl">THREAT</span><span class="bars"></span><b>—</b></button><span id="statusPill" class="pill idle"><i class="dot"></i><span id="state">Idle</span></span><time id="clock">UTC --:--:--</time></div>
     <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
   </header>
 

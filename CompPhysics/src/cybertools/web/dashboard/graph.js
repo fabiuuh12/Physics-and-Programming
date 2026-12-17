@@ -379,7 +379,7 @@ class OrbitGraph {
 
   drawLabels(focus) {
     const {ctx, width, height} = this;
-    ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "12.5px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "center";
     let labelled = 0;
     for (const n of this.nodes.values()) {

@@ -255,11 +255,14 @@ async function crawl(url, keywords, limit, origin = null) {
     if (!complete) throw new Error("The connection ended before the crawl finished.");
     setState("done", "Complete");
     mission.finished();
+    motion.notify({title: "Crawl complete", body: `${pages.size} pages · ${entities.size} entities found`, tone: "ok",
+                   action: $("view-graph").hidden ? {label: "Open the graph", run: () => showView("graph")} : null});
     feed(`${pages.size} pages · ${entities.size} entities`, "#facc15", "Crawl complete");
     logEvent(`Crawl complete · ${pages.size} pages · ${entities.size} entities`);
   } catch (error) {
     setState("failed", "Failed");
     logEvent(error.message);
+    motion.notify({title: "Crawl failed", body: error.message, tone: "bad"});
   } finally {
     for (const n of graph.nodes.values()) n.pulse = false;
     crawling = false;
@@ -429,12 +432,37 @@ $("exportCsv").onclick = () => {
 };
 
 // ---------------- views ----------------
+const VIEW_ORDER = [...document.querySelectorAll(".rail button[data-view]")].map(b => b.dataset.view);
+let currentView = null;
+function placeRailGlow() {
+  const button = document.querySelector(".rail button[aria-pressed=true]");
+  const glow = document.querySelector(".rail-glow");
+  if (!button || !glow) return;
+  glow.style.setProperty("--y", button.offsetTop + "px");
+  glow.style.setProperty("--h", button.offsetHeight + "px");
+}
+addEventListener("resize", placeRailGlow);
 function showView(name) {
-  document.documentElement.dataset.view = name;
+  if (name === currentView) return;
+  const direction = VIEW_ORDER.indexOf(name) - VIEW_ORDER.indexOf(currentView);
+  const first = currentView === null;
+  currentView = name;
   for (const button of document.querySelectorAll(".rail button[data-view]")) {
     button.setAttribute("aria-pressed", String(button.dataset.view === name));
   }
-  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + name;
+  placeRailGlow();
+  const reveal = () => {
+    document.documentElement.dataset.view = name;
+    for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + name;
+    showViewHooks(name);
+    // The hooks render first, then whatever is on screen animates in.
+    const shownView = $("view-" + name);
+    if (name !== "security") motion.enter(shownView);   // security animates its own tool pane
+    motion.decode(shownView.querySelector(".sec-head h1, .toolbar h1, .globe-head h2"));
+  };
+  if (first) reveal(); else motion.swap(reveal, direction);
+}
+function showViewHooks(name) {
   if (name === "entities") renderEntities();
   if (name === "sources") renderSources();
   // footprint.js loads after this file, so a #footprint link at boot runs before it exists.
@@ -638,7 +666,41 @@ async function loadTickerInto(symbol, panel, button) {
 setInterval(() => { $("clock").textContent = "UTC " + new Date().toISOString().slice(11, 19); }, 1000);
 inspect(null);
 refreshStats();
-if (location.hash === "#footprint") showView("footprint");
+// Later scripts (mission, security, footprint…) exist once every deferred script has run.
+document.addEventListener("DOMContentLoaded", () => {
+  showView(location.hash === "#footprint" ? "footprint" : "mission");
+  registerCommands();
+});
+$("cmdOpen").onclick = () => motion.openPalette();
+
+function registerCommands() {
+  const VIEWS = {mission: ["MSN", "#a78bfa", "Globe, telemetry and crawl status"], graph: ["GRF", "#38ff95", "Entity graph of the crawl"],
+    reader: ["RDR", "#fb923c", "Watch the spider read each page"], security: ["SEC", "#ff4fd8", "Security toolkit"],
+    entities: ["ENT", "#facc15", "Everything the crawl extracted"], sources: ["SRC", "#2dd4bf", "Every page the crawl fetched"],
+    markets: ["MKT", "#f5f5f5", "Quotes, breadth and headlines"], footprint: ["FPT", "#fb7185", "Where your username is registered"]};
+  const title = name => name[0].toUpperCase() + name.slice(1);
+  motion.register(Object.entries(VIEWS).map(([name, [icon, color, hint]]) => ({
+    id: "view:" + name, title: "Go to " + title(name), hint, icon, color, group: "View", pinned: true, keywords: name,
+    run: () => showView(name)})));
+  // Tools that take a target run straight away: "audit example.com", "cve log4j".
+  const TARGETS = {audit: "Audit a domain", lookup: "Look up a domain or IP", fingerprint: "Fingerprint a site",
+    subdomains: "Find subdomains of a domain", wayback: "Archive history of a domain", cve: "Search CVEs", ports: "Port-check a host you own"};
+  motion.register(security.tools.map(t => ({
+    id: "tool:" + t.id, title: t.name, hint: t.desc, icon: t.code, color: "#ff4fd8", group: t.group,
+    keywords: t.id + " " + t.desc + (t.id === "lookup" ? " dig whois dns" : t.id === "pcap" ? " wireshark pcap" : t.id === "ports" ? " nmap scan" : ""),
+    takes: TARGETS[t.id], word: t.id,
+    run: arg => security.open(t.id, arg ? (t.id === "cve" ? {query: arg} : t.id === "ports" ? {target: arg} : {target: arg, run: true}) : undefined)})));
+  motion.register([
+    {id: "act:crawl", title: "Launch crawl", hint: "Crawl the target URL in the header", takes: "Crawl this URL", word: "crawl", icon: "RUN", color: "#a78bfa", group: "Action",
+     keywords: "start spider osint", run: arg => { if (arg) $("url").value = /^https?:\/\//.test(arg) ? arg : "https://" + arg; $("crawlForm").requestSubmit(); }},
+    {id: "act:footprint", title: "Footprint scan", hint: "Check where your username is registered", takes: "Fill in this username", word: "footprint", icon: "FPT", color: "#fb7185", group: "Action",
+     keywords: "username whatsmyname sherlock", run: arg => { showView("footprint"); footprintView.fill(arg); }},
+    {id: "act:quote", title: "Load quotes", hint: "Show ticker symbols in Markets", takes: "Load these symbols", word: "quote", icon: "MKT", color: "#f5f5f5", group: "Action",
+     keywords: "markets stocks tickers", run: arg => { showView("markets"); if (arg) { $("symbols").value = arg.toUpperCase(); $("marketForm").requestSubmit(); } }},
+    {id: "act:export-graph", title: "Export graph as JSON", icon: "JSN", group: "Action", keywords: "download save", run: () => $("exportGraph").click()},
+    {id: "act:export-csv", title: "Export entities as CSV", icon: "CSV", group: "Action", keywords: "download save", run: () => $("exportCsv").click()},
+  ]);
+}
 fetch("/config").then(r => r.json()).then(config => {
   $("url").value = config.seed;
   $("keywords").value = config.keywords.join(", ");

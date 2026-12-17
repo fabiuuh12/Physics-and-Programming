@@ -36,6 +36,248 @@ const footprintView = (() => {
     }
   }
 
+  // ------------------------------------------------------------ radar
+  // While a scan runs a sweep circles the radar and every account found lands as a blip in its category's
+  // sector. When the scan ends the sweep fades and the blips stay as a map of where the username lives.
+  const CAT_COLORS = {social: "#fb7185", coding: "#38ff95", gaming: "#a78bfa", tech: "#2dd4bf", music: "#fb923c", finance: "#facc15",
+    business: "#e5e5e5", images: "#ff4fd8", art: "#ff4fd8", video: "#f472b6", blog: "#93c5fd", hobby: "#fbbf24", news: "#fda4af"};
+  const SPARE = ["#60a5fa", "#c084fc", "#34d399", "#f9a8d4", "#fcd34d", "#5eead4", "#fdba74", "#a5b4fc"];
+  const hash = text => { let x = 2166136261; for (const ch of text) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296; };
+  const catColor = c => CAT_COLORS[c] || SPARE[Math.floor(hash(c) * SPARE.length)];
+
+  function makeRadar() {
+    const canvas = h("canvas", {"aria-hidden": "true"});
+    const tip = h("div", {class: "fp-radar-tip", hidden: true});
+    const node = h("div", {class: "fp-radar", role: "img", "aria-label": "Radar of found accounts by category"}, canvas, tip);
+    const ctx = canvas.getContext("2d");
+    const blips = new Map();          // site -> blip
+    const sectors = [];               // categories in order of first appearance
+    let phase = "idle";               // idle | scan | done
+    let sweepStart = 0, endedAt = 0, raf = 0, hover = null, size = 0, dpr = 1, foundCount = 0;
+    const SPIN = 2600;                // ms per sweep revolution
+
+    const geometry = () => ({c: size / 2, r: size / 2 - 50});   // room for category labels round the rim
+    function target(b) {
+      const n = Math.max(1, sectors.length), i = sectors.indexOf(b.cat);
+      const width = (Math.PI * 2) / n;
+      return {angle: -Math.PI / 2 + width * i + width * (0.15 + 0.7 * b.jitter), radius: 0.22 + 0.7 * b.depth};
+    }
+    function point(b) {
+      const {c, r} = geometry();
+      return {x: c + Math.cos(b.angle) * b.radius * r, y: c + Math.sin(b.angle) * b.radius * r};
+    }
+
+    function add(result) {
+      if (blips.has(result.site)) return null;
+      if (!sectors.includes(result.category)) sectors.push(result.category);
+      const b = {site: result.site, cat: result.category, color: catColor(result.category), jitter: hash(result.site), depth: hash(result.site + "#"),
+                 born: performance.now(), major: !!result.privacy};
+      Object.assign(b, target(b));
+      blips.set(result.site, b);
+      wake();
+      return b;
+    }
+    function remove(site) { if (blips.delete(site)) wake(); }
+    function reset() { blips.clear(); sectors.length = 0; phase = "idle"; foundCount = 0; hover = null; tip.hidden = true; wake(); }
+    function start() { reset(); phase = "scan"; sweepStart = performance.now(); wake(); }
+    function finish() { if (phase === "scan") { phase = "done"; endedAt = performance.now(); wake(); } }
+    function setCount(n) { foundCount = n; }
+    function screenPoint(site) {
+      const b = blips.get(site); if (!b) return null;
+      const rect = canvas.getBoundingClientRect(), p = point(b);
+      return {x: rect.left + p.x * rect.width / size, y: rect.top + p.y * rect.height / size, color: b.color};
+    }
+
+    function resize() {
+      dpr = Math.min(2, devicePixelRatio || 1);
+      size = canvas.clientWidth;
+      canvas.width = Math.round(size * dpr); canvas.height = Math.round(size * dpr);
+    }
+    new ResizeObserver(() => { resize(); wake(); }).observe(canvas);
+
+    function wake() { if (!raf) raf = requestAnimationFrame(frame); }
+    function frame(now) {
+      raf = 0;
+      if (!size || root.hidden) return;          // drawn again when the view is shown
+      const busy = draw(now);
+      if (busy && !motion.still) wake();
+    }
+
+    function draw(now) {
+      const {c, r} = geometry();
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#fb7185";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      let busy = phase === "scan";
+
+      // dish
+      const dish = ctx.createRadialGradient(c, c, 0, c, c, r);
+      dish.addColorStop(0, "rgba(251,113,133,.07)"); dish.addColorStop(0.7, "rgba(20,10,14,.55)"); dish.addColorStop(1, "rgba(6,6,6,.9)");
+      ctx.fillStyle = dish; ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(251,113,133,.16)"; ctx.lineWidth = 1;
+      for (const k of [0.25, 0.5, 0.75]) { ctx.beginPath(); ctx.arc(c, c, r * k, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.strokeStyle = "rgba(251,113,133,.45)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(251,113,133,.1)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(c - r, c); ctx.lineTo(c + r, c); ctx.moveTo(c, c - r); ctx.lineTo(c, c + r); ctx.stroke();
+      for (let d = 0; d < 360; d += 5) {          // rim ticks
+        const a = d * Math.PI / 180, long = d % 30 === 0;
+        ctx.strokeStyle = long ? "rgba(251,113,133,.6)" : "rgba(251,113,133,.25)";
+        ctx.beginPath(); ctx.moveTo(c + Math.cos(a) * (r + 3), c + Math.sin(a) * (r + 3));
+        ctx.lineTo(c + Math.cos(a) * (r + (long ? 11 : 7)), c + Math.sin(a) * (r + (long ? 11 : 7))); ctx.stroke();
+      }
+
+      // sector dividers and labels, once there is more than one category
+      if (sectors.length > 1) {
+        const width = Math.PI * 2 / sectors.length;
+        sectors.forEach((cat, i) => {
+          const a = -Math.PI / 2 + width * i;
+          ctx.strokeStyle = "rgba(255,255,255,.05)";
+          ctx.beginPath(); ctx.moveTo(c + Math.cos(a) * r * 0.12, c + Math.sin(a) * r * 0.12); ctx.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); ctx.stroke();
+          if (phase === "done" && sectors.length <= 18) {
+            const mid = a + width / 2;
+            ctx.fillStyle = catColor(cat); ctx.globalAlpha = 0.85;
+            ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(cat.toUpperCase().slice(0, 9), c + Math.cos(mid) * (r + 22), c + Math.sin(mid) * (r + 22));
+            ctx.globalAlpha = 1;
+          }
+        });
+      }
+
+      // sweep
+      const sweep = -Math.PI / 2 + ((now - sweepStart) / SPIN) * Math.PI * 2;
+      let sweepAlpha = phase === "scan" ? 1 : phase === "done" ? Math.max(0, 1 - (now - endedAt) / 700) : 0;
+      if (sweepAlpha > 0) {
+        busy = true;
+        ctx.save(); ctx.globalAlpha = sweepAlpha;
+        if (ctx.createConicGradient) {
+          const TRAIL = Math.PI / 2.2, f = TRAIL / (Math.PI * 2);   // a fading wedge behind the line
+          const g = ctx.createConicGradient(sweep - TRAIL, c, c);
+          g.addColorStop(0, "rgba(251,113,133,0)"); g.addColorStop(f * 0.8, "rgba(251,113,133,.16)"); g.addColorStop(f, "rgba(251,113,133,.42)");
+          g.addColorStop(Math.min(1, f + 0.002), "rgba(251,113,133,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, r, sweep - TRAIL, sweep); ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.shadowColor = accent; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(c + Math.cos(sweep) * r, c + Math.sin(sweep) * r); ctx.stroke();
+        ctx.restore();
+      }
+
+      // constellation lines between neighbours in a category, once the scan is done
+      if (phase === "done") {
+        const fade = Math.min(1, (now - endedAt) / 900);
+        if (fade < 1) busy = true;
+        const byCat = new Map();
+        for (const b of blips.values()) { if (!byCat.has(b.cat)) byCat.set(b.cat, []); byCat.get(b.cat).push(b); }
+        ctx.lineWidth = 1;
+        for (const [cat, list] of byCat) {
+          list.sort((a, b) => a.radius - b.radius);
+          ctx.strokeStyle = catColor(cat); ctx.globalAlpha = 0.22 * fade;
+          ctx.beginPath();
+          list.forEach((b, i) => { const p = point(b); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // blips
+      for (const b of blips.values()) {
+        const goal = target(b);
+        // sectors re-divide as new categories appear: glide to the new spot
+        let da = goal.angle - b.angle; da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > 0.002 || Math.abs(goal.radius - b.radius) > 0.002) {
+          b.angle += da * 0.12; b.radius += (goal.radius - b.radius) * 0.12; busy = true;
+        }
+        const p = point(b);
+        const age = Math.max(0, now - b.born);   // the frame's timestamp can predate the blip
+        let glow = 0.55;
+        if (sweepAlpha > 0) {                       // afterglow behind the sweep line
+          let behind = sweep - b.angle; behind = ((behind % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          glow = Math.max(glow, 1 - behind / (Math.PI * 0.9));
+        }
+        if (phase !== "scan") glow = 0.85;
+        const grow = age < 450 ? 1 + 0.6 * Math.sin(Math.min(1, age / 450) * Math.PI) : 1;
+        const radius = (b.major ? 4.6 : 3.4) * (age < 450 ? Math.min(1, age / 160) : 1) * grow * (hover === b ? 1.5 : 1);
+        if (age < 1100) {                           // landing ping
+          busy = true;
+          const t = age / 1100;
+          ctx.strokeStyle = b.color; ctx.globalAlpha = (1 - t) * 0.9; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 4 + t * 22, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = glow;
+        ctx.shadowColor = b.color; ctx.shadowBlur = 8 + glow * 10;
+        ctx.fillStyle = b.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      }
+
+      // centre read-out
+      ctx.fillStyle = "rgba(5,5,5,.75)";
+      ctx.beginPath(); ctx.arc(c, c, r * 0.17, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(251,113,133,.35)"; ctx.stroke();
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff1f2"; ctx.shadowColor = accent; ctx.shadowBlur = 12;
+      ctx.font = `700 ${Math.round(r * 0.13)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillText(phase === "idle" ? "◎" : String(foundCount), c, c - r * 0.03);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(251,113,133,.85)";
+      ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(phase === "idle" ? "READY" : phase === "scan" ? "SCANNING" : "FOUND", c, c + r * 0.085);
+      return busy;
+    }
+
+    // hover a blip for its name, click it to jump to its card
+    function nearest(event) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * size / rect.width, y = (event.clientY - rect.top) * size / rect.height;
+      let best = null, bestD = 14;
+      for (const b of blips.values()) { const p = point(b); const d = Math.hypot(p.x - x, p.y - y); if (d < bestD) { best = b; bestD = d; } }
+      return best;
+    }
+    canvas.onpointermove = event => {
+      const b = nearest(event);
+      if (b !== hover) { hover = b; wake(); }
+      canvas.style.cursor = b ? "pointer" : "";
+      if (!b) { tip.hidden = true; return; }
+      const p = point(b);
+      tip.hidden = false;
+      tip.style.setProperty("--c", b.color);
+      tip.replaceChildren(h("b", null, b.site), h("span", null, b.cat));
+      tip.style.left = (p.x / size * 100) + "%"; tip.style.top = (p.y / size * 100) + "%";
+    };
+    canvas.onpointerleave = () => { hover = null; tip.hidden = true; wake(); };
+    canvas.onclick = event => { const b = nearest(event); if (b) onPick(b.site); };
+    let onPick = () => {};
+
+    return {node, add, remove, reset, start, finish, setCount, screenPoint, wake, set onPick(fn) { onPick = fn; }};
+  }
+  const radar = makeRadar();
+
+  // A found account flies from its blip to its card, when both are on screen.
+  let flying = 0;
+  function fly(site, cardNode) {
+    if (motion.still || flying > 6 || root.hidden) return;
+    const from = radar.screenPoint(site);
+    const to = cardNode.getBoundingClientRect();
+    if (!from || to.bottom < 0 || to.top > innerHeight || !to.width) return;
+    const dot = h("i", {class: "fp-fly"});
+    dot.style.setProperty("--c", from.color);
+    document.body.append(dot);
+    flying++;
+    const dx = to.left + 18 - from.x, dy = to.top + 18 - from.y;
+    const path = [
+      {transform: `translate(${from.x}px, ${from.y}px) scale(.6)`, opacity: 0},
+      {transform: `translate(${from.x + dx * 0.35}px, ${from.y + dy * 0.35 - 60}px) scale(1.4)`, opacity: 1, offset: 0.35},
+      {transform: `translate(${from.x + dx}px, ${from.y + dy}px) scale(.8)`, opacity: 1},
+    ];
+    dot.animate(path, {duration: 750, easing: "cubic-bezier(.5,0,.3,1)"}).finished.finally(() => {
+      dot.remove(); flying--;
+      cardNode.classList.add("fp-land");
+      setTimeout(() => cardNode.classList.remove("fp-land"), 700);
+    });
+  }
+
   // ------------------------------------------------------------ layout
   const input = h("input", {placeholder: "your username or brand handle", spellcheck: "false", autocapitalize: "none", maxlength: "41", "aria-label": "Username"});
   const own = h("input", {type: "checkbox"});
@@ -53,7 +295,7 @@ const footprintView = (() => {
   const others = h("div");
   const lookalikePanel = h("div");
   const exportRow = h("div", {class: "row"});
-  let total = 0, category = "all", controller = null, username = "";
+  let total = 0, category = "all", controller = null, username = "", intro = null;
   const latest = new Map();   // site -> its most recent result (a retry replaces the first try)
   const cards = new Map();    // site -> card node, so each found account is drawn once and never redrawn
   const results = () => [...latest.values()];
@@ -65,12 +307,13 @@ const footprintView = (() => {
     h("header", {class: "sec-head"}, h("h1", {"data-text": "Footprint"}, "Footprint"),
       h("p", null, "See where your username is registered across hundreds of sites, spot accounts that imitate it, review the privacy settings of what you find, and check whether your email or passwords have appeared in breaches.")),
     form,
-    h("div", {class: "fp-intro"},
+    h("div", {class: "fp-dash"}, radar.node, h("div", {class: "fp-side"}, intro = h("div", {class: "fp-intro"},
       h("div", {class: "fp-card"}, h("b", null, "01 · Username scan"), h("span", null, "One request per site to its public profile URL, using the detection rules of WhatsMyName, Sherlock and Maigret. Each rule is tested against a known account and a random name first. Adult and dating sites are skipped.")),
       h("div", {class: "fp-card"}, h("b", null, "02 · Lookalikes"), h("span", null, "Checks handles one character away from yours (o→0, l→1, extra underscores, “official”) on the major platforms.")),
       h("div", {class: "fp-card"}, h("b", null, "03 · Clean up"), h("span", null, "Privacy and account-deletion links for big platforms, and an export of everything found.")),
       h("div", {class: "fp-card"}, h("b", null, "04 · Breaches"), h("span", null, "Check your email on Have I Been Pwned and your passwords with the toolkit's k-anonymity audit."))),
-    status, meter, counts, cats, found, others, lookalikePanel, exportRow, breachPanel(),
+      status, meter, counts, cats)),
+    found, others, lookalikePanel, exportRow, breachPanel(),
     h("p", {class: "muted small fp-credit"}, "Site lists: ", ext("WhatsMyName", "https://github.com/WebBreacher/WhatsMyName"), " (CC BY-SA 4.0), ", ext("Sherlock", "https://github.com/sherlock-project/sherlock"), " (MIT) and ", ext("Maigret", "https://github.com/soxoj/maigret"), " (MIT). “Unknown” means the site blocked or changed its page, so the result could not be confirmed either way.")));
   meter.hidden = true;
 
@@ -100,16 +343,19 @@ const footprintView = (() => {
   function resetView() {
     latest.clear(); cards.clear(); chips.clear(); total = 0; category = "all";
     for (const k in tally) tally[k] = 0;
+    intro.hidden = true;
+    radar.start();
     put(found); put(lookalikePanel); put(exportRow); put(cats); put(counts);
     stats = {found: statNode("accounts found", "fp-found"), free: statNode("not registered"), unverified: statNode("unverified"), done: statNode("sites checked")};
     resetOthers();
   }
   function paintCounts() {
     if (!stats) return;
-    stats.found.textContent = tally.found.toLocaleString();
-    stats.free.textContent = tally.free.toLocaleString();
-    stats.unverified.textContent = (tally.unknown + tally.error).toLocaleString();
-    stats.done.textContent = `${latest.size.toLocaleString()}/${total.toLocaleString()}`;
+    motion.count(stats.found, tally.found);
+    motion.count(stats.free, tally.free);
+    motion.count(stats.unverified, tally.unknown + tally.error);
+    motion.count(stats.done, latest.size, n => `${Math.round(n).toLocaleString()}/${total.toLocaleString()}`);
+    radar.setCount(tally.found);
     meter.firstChild.style.width = total ? (latest.size / total * 100) + "%" : "0";
   }
 
@@ -144,6 +390,12 @@ const footprintView = (() => {
       h("div", {class: "fp-bottom"}, h("small", null, `${r.ms} ms · HTTP ${r.status}`, r.source ? h("span", {class: "fp-src"}, " · " + r.source) : null),
         r.privacy ? ext("Privacy & delete ↗", r.privacy, "fp-priv") : null));
   }
+  radar.onPick = site => {
+    const node = cards.get(site); if (!node) return;
+    if (node.hidden) { category = "all"; for (const n of cards.values()) n.hidden = false; paintCats(); }
+    node.scrollIntoView({behavior: motion.still ? "auto" : "smooth", block: "center"});
+    node.classList.add("fp-land"); setTimeout(() => node.classList.remove("fp-land"), 1400);
+  };
   function placeCard(r) {
     const node = card(r);
     node.hidden = category !== "all" && r.category !== category;
@@ -193,8 +445,8 @@ const footprintView = (() => {
     if (before) tally[before.state]--;
     latest.set(r.site, r); tally[r.state]++;
     const had = cards.get(r.site);
-    if (r.state === "found" && !had) placeCard(r);
-    if (r.state !== "found" && had) { had.remove(); cards.delete(r.site); }
+    if (r.state === "found" && !had) { placeCard(r); radar.add(r); fly(r.site, cards.get(r.site)); }
+    if (r.state !== "found" && had) { had.remove(); cards.delete(r.site); radar.remove(r.site); }
     if (before && before.state !== r.state) {
       // A retry moved the site to another list: drop its old link so the lists stay accurate.
       for (const b of [unknownBox, freeBox]) if (b.shown.delete(r.site)) fillBox(b, true);
@@ -206,6 +458,7 @@ const footprintView = (() => {
   function finish() {
     if (pending) { cancelAnimationFrame(pending); pending = 0; }
     paintCounts(); paintCats(); paintOthers(true);
+    radar.finish();
     if (!cards.size && latest.size) put(found, h("p", {class: "muted"}, "No accounts found."));
   }
 
@@ -237,6 +490,7 @@ const footprintView = (() => {
     go.disabled = true; depth.disabled = true; stop.hidden = false; meter.hidden = false;
     status.className = "fp-status"; status.textContent = "Loading the site list…";
     controller = new AbortController();
+    let finished = false, failure = null;
     try {
       await stream({username, own: true, depth: depth.value}, event => {
         if (event.kind === "start") {
@@ -246,17 +500,22 @@ const footprintView = (() => {
         }
         if (event.kind === "result") { take(event); schedule(); }
         if (event.kind === "retry") status.textContent = `Retrying ${event.count} sites that timed out or refused the first request…`;
+        if (event.kind === "done") finished = true;
         if (event.kind === "done") status.textContent = `Done: @${username} is registered on ${event.found} of ${total.toLocaleString()} sites (${event.unknown + event.error} could not be verified).`;
       }, controller.signal);
     } catch (error) {
       const stopped = error.name === "AbortError";
       status.className = "fp-status" + (stopped ? "" : " bad");
       status.textContent = stopped ? `Stopped after ${latest.size} of ${total} sites.` : "⚠ " + error.message;
+      if (!stopped) failure = error.message;
     } finally {
       go.disabled = false; depth.disabled = false; stop.hidden = true; controller = null;
       finish();
       if (latest.size) offerNext();
       if (latest.size && typeof logEvent === "function") logEvent(`Footprint of @${username}: ${tally.found} accounts found`);
+      if (finished) motion.notify({title: `Footprint of @${username} done`, body: `Registered on ${tally.found} of ${total.toLocaleString()} sites · ${tally.free} names free to claim`,
+        tone: "ok", accent: "#fb7185", action: root.hidden ? {label: "Show results", run: () => showView("footprint")} : null});
+      else if (failure) motion.notify({title: "Footprint scan failed", body: failure, tone: "bad"});
       if (!latest.size) { meter.hidden = true; put(counts); put(cats); stats = null; }
     }
   }
@@ -292,9 +551,15 @@ const footprintView = (() => {
         if (event.kind === "result") { if (!grid.has(event.username)) grid.set(event.username, new Map()); grid.get(event.username).set(event.site, event); }
         paint();
       });
+      let taken = 0;
+      for (const row of grid.values()) for (const r of row.values()) if (r.state === "found") taken++;
+      motion.notify({title: "Lookalike check done", body: `${taken} of ${variants.length * sites.length} lookalike handles are taken`, tone: taken ? "warn" : "ok", accent: "#fb7185"});
     } catch (error) { note.className = "sec-error"; note.textContent = "⚠ " + error.message; }
   }
 
   if (!root.hidden) input.focus();   // opened straight at #footprint
-  return {show() { input.focus(); }};
+  return {
+    show() { radar.wake(); input.focus(); },
+    fill(name) { if (name) input.value = name.replace(/^@/, ""); (own.checked ? input : own).focus(); },
+  };
 })();

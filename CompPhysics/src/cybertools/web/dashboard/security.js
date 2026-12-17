@@ -110,9 +110,16 @@ const security = (() => {
     if (!response.ok || !data || data.error) throw new Error(data?.error || `Request failed (${response.status}).`);
     return data;
   }
-  function note(text) {
+  // note(text, toast): log a finished check; with toast, also pop a notification that links back to the tool.
+  function note(text, toast) {
     logEvent(text);
     if (typeof mission !== "undefined") mission.event(text);
+    if (toast) {
+      const id = toast.tool;
+      const away = $("view-security").hidden || current !== id;
+      motion.notify({title: toast.title, body: toast.body || text, tone: toast.tone || "ok", accent: "#ff4fd8",
+                     action: away ? {label: "Show result", run: () => open(id)} : null});
+    }
   }
 
   // ---------------------------------------------------------------- site audit
@@ -136,7 +143,8 @@ const security = (() => {
       fg.style.strokeDasharray = `${length * score / 100} ${length}`;
       node.dataset.grade = gradeOf(score)[0];
       label.firstChild.textContent = gradeOf(score);
-      label.lastChild.textContent = score + " / 100";
+      motion.count(label.lastChild, score, n => Math.round(n) + " / 100", 900);
+      if (done && !node.classList.contains("stamped")) node.classList.add("stamped");   // the final grade slams down
     }};
   }
   function subScore(label) {
@@ -294,7 +302,9 @@ const security = (() => {
       if (id === run) {
         go.disabled = false;
         if (report.score === null) ring.node.classList.remove("busy");
-        note(`Security audit of ${target}: ${report.score === null ? "no score" : gradeOf(report.score) + " (" + report.score + ")"}, ${report.findings.length} findings`);
+        note(`Security audit of ${target}: ${report.score === null ? "no score" : gradeOf(report.score) + " (" + report.score + ")"}, ${report.findings.length} findings`,
+             {tool: "audit", title: `Audit of ${target}: ${report.score === null ? "no score" : "grade " + gradeOf(report.score)}`,
+              body: `${report.findings.length} findings`, tone: report.score === null ? "warn" : report.score >= 80 ? "ok" : report.score >= 60 ? "warn" : "bad"});
       }
     }}, input, go);
     const node = h("div", {class: "sec-pane"}, head("Site audit", "Grades a website's public security posture: response headers, TLS, DNS and email authentication, and domain registration."), form, out);
@@ -377,7 +387,7 @@ const security = (() => {
       try {
         data = await call("subdomains", {target});
         render();
-        note(`Found ${data.total} subdomains of ${data.host} in certificate logs`);
+        note(`Found ${data.total} subdomains of ${data.host} in certificate logs`, {tool: "subdomains", title: `${data.total} subdomains of ${data.host}`, body: "From certificate-transparency logs"});
       } catch (error) { put(out, failure(error.message)); }
       finally { go.disabled = false; }
     }}, input, go);
@@ -391,6 +401,45 @@ const security = (() => {
                  445: "SMB", 465: "SMTPS", 587: "Submission", 993: "IMAPS", 995: "POP3S", 1433: "MS SQL", 3306: "MySQL",
                  3389: "RDP", 5432: "PostgreSQL", 5900: "VNC", 6379: "Redis", 8080: "HTTP alt", 8443: "HTTPS alt",
                  9200: "Elasticsearch", 27017: "MongoDB"};
+  // Sonar for the port check: pings ripple out from the host while it is probed, then each port lights up
+  // where it sits on the ring (open green with a beam, filtered amber, closed dim).
+  function sonar(target) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "-30 -30 480 480");
+    svg.classList.add("sonar", "probing");
+    const entries = Object.entries(PORTS);
+    const at = (i, r) => { const a = -Math.PI / 2 + i / entries.length * Math.PI * 2; return [210 + Math.cos(a) * r, 210 + Math.sin(a) * r]; };
+    const host = target.length > 20 ? target.slice(0, 19) + "…" : target;
+    svg.innerHTML =
+      '<circle class="sn-ring" cx="210" cy="210" r="70"/><circle class="sn-ring" cx="210" cy="210" r="125"/><circle class="sn-ring rim" cx="210" cy="210" r="170"/>' +
+      '<circle class="sn-ping" cx="210" cy="210" r="170"/><circle class="sn-ping p2" cx="210" cy="210" r="170"/><circle class="sn-ping p3" cx="210" cy="210" r="170"/>' +
+      '<g class="sn-beams"></g>' +
+      entries.map(([port, name], i) => { const [x, y] = at(i, 170), [tx, ty] = at(i, 202);
+        return `<g class="sn-port" data-port="${port}" style="--i:${i}"><title>${port} ${name}</title><circle cx="${x}" cy="${y}" r="8"/>` +
+               `<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle">${port}</text></g>`; }).join("") +
+      '<circle class="sn-core" cx="210" cy="210" r="44"/><text class="sn-host" x="210" y="206" text-anchor="middle"></text>' +
+      '<text class="sn-sub" x="210" y="226" text-anchor="middle">PROBING</text>';
+    svg.querySelector(".sn-host").textContent = host;
+    return {node: h("div", {class: "sonar-wrap"}, svg), set(state) {
+      svg.classList.remove("probing");
+      svg.querySelector(".sn-sub").textContent = Object.values(state).filter(p => p.state === "open").length + " OPEN";
+      const beams = svg.querySelector(".sn-beams");
+      entries.forEach(([port], i) => {
+        const result = state[port]?.state || "closed";
+        const g = svg.querySelector(`.sn-port[data-port="${port}"]`);
+        g.classList.add(result);
+        if (result === "open") {
+          const [x, y] = at(i, 162);
+          const line = document.createElementNS(ns, "line");
+          line.setAttribute("x1", 210); line.setAttribute("y1", 210); line.setAttribute("x2", x); line.setAttribute("y2", y);
+          line.setAttribute("pathLength", "1"); line.style.setProperty("--i", i);
+          beams.append(line);
+        }
+      });
+    }};
+  }
+
   function buildPorts() {
     const input = h("input", {placeholder: "Host or IP you control, e.g. 192.168.1.1", spellcheck: "false", "aria-label": "Host"});
     const consent = h("input", {type: "checkbox"});
@@ -408,15 +457,18 @@ const security = (() => {
       if (!target) return;
       if (!consent.checked) { put(out, failure("Confirm that you own this host or have permission to test it.")); return; }
       go.disabled = true;
-      put(out, h("p", {class: "muted"}, `Probing ${target}…`), grid(null));
+      const radar = sonar(target);
+      put(out, h("div", {class: "sonar-row"}, radar.node, h("div", {class: "sonar-side"}, h("p", {class: "muted"}, `Probing ${target}: one TCP connection to each of ${Object.keys(PORTS).length} ports…`))), grid(null));
       try {
         const result = await call("ports", {target, authorized: true});
         const state = Object.fromEntries(result.ports.map(p => [p.port, p]));
-        put(out, 
-          h("div", {class: "stat-row"}, stat(result.open, "open"), stat(result.ports.filter(p => p.state === "closed").length, "closed"),
-            stat(result.ports.filter(p => p.state === "filtered").length, "filtered"), stat(result.ip, result.host === result.ip ? "address" : result.host)),
-          grid(state), findingsList(result.findings, result.open ? "No high-risk services are open." : "No common ports are open."));
-        note(`Port check of ${result.host}: ${result.open} open`);
+        radar.set(state);
+        put(out, h("div", {class: "sonar-row"}, radar.node, h("div", {class: "sonar-side"},
+            h("div", {class: "stat-row"}, stat(result.open, "open"), stat(result.ports.filter(p => p.state === "closed").length, "closed"),
+              stat(result.ports.filter(p => p.state === "filtered").length, "filtered"), stat(result.ip, result.host === result.ip ? "address" : result.host)),
+            findingsList(result.findings, result.open ? "No high-risk services are open." : "No common ports are open."))),
+          grid(state));
+        note(`Port check of ${result.host}: ${result.open} open`, {tool: "ports", title: `Port check of ${result.host}`, body: `${result.open} open port${result.open === 1 ? "" : "s"}`, tone: result.open ? "warn" : "ok"});
       } catch (error) { put(out, failure(error.message)); }
       finally { go.disabled = false; }
     }}, input, go, h("label", {class: "consent"}, consent, "I own this host or have written permission to test it"));
@@ -1013,7 +1065,7 @@ const security = (() => {
             list.map(t => h("div", {class: "tech"}, h("b", null, t.name), t.version ? chip("v" + t.version, "ok") : null, h("small", null, t.evidence)))))),
           panel("Findings", "", findingsList(r.findings, "No disclosed or outdated versions found.")),
           h("details", null, h("summary", null, `Response headers (${r.headers.length})`), h("pre", null, r.headers.map(x => `${x.name}: ${x.value}`).join("\n"))));
-        note(`Fingerprinted ${r.host}: ${r.technologies.map(t => t.name).slice(0, 4).join(", ") || "nothing recognised"}`);
+        note(`Fingerprinted ${r.host}: ${r.technologies.map(t => t.name).slice(0, 4).join(", ") || "nothing recognised"}`, {tool: "fingerprint", title: `Fingerprinted ${r.host}`, body: `${r.technologies.length} technologies recognised`});
       } catch (error) { put(out, failure(error.message)); }
       finally { go.disabled = false; }
     }}, input, go);
@@ -1067,7 +1119,7 @@ const security = (() => {
           data.urls ? panel("Archived URLs", "", h("div", {class: "row"}, filterBox, h("span", {class: "spacer"}), copyButton(() => visible().map(u => u.url).join("\n"), "Copy URLs"),
             h("button", {class: "mini", type: "button", onclick: () => download(`orbit-wayback-${data.host}.txt`, "text/plain", data.urls.map(u => u.url).join("\n"))}, "Export")), kinds, tableHost) : null);
         if (data.urls) renderTable();
-        note(`Wayback: ${data.host} captured on ${data.captures} days since ${data.first || "never"}`);
+        note(`Wayback: ${data.host} captured on ${data.captures} days since ${data.first || "never"}`, {tool: "wayback", title: `Wayback history of ${data.host}`, body: `Captured on ${data.captures} days since ${data.first || "never"}`});
       } catch (error) { put(out, failure(error.message)); }
       finally { go.disabled = false; }
     }}, input, go);
@@ -1076,6 +1128,74 @@ const security = (() => {
   }
 
   // ---------------------------------------------------------------- packet viewer (Wireshark)
+  // Traffic over time for the packet viewer: stacked bars per protocol that grow in from left to right.
+  const PROTO_COLORS = {tcp: "#a78bfa", udp: "#2dd4bf", dns: "#facc15", mdns: "#facc15", llmnr: "#facc15", http: "#4ade80", tls: "#ff4fd8", ssl: "#ff4fd8",
+    quic: "#f0abfc", arp: "#fb923c", icmp: "#f472b6", icmpv6: "#f472b6", ssh: "#f87171"};
+  function timeline(r) {
+    const canvas = h("canvas", {class: "pkt-timeline", "aria-label": "Packets over time by protocol"});
+    const tip = h("div", {class: "pkt-tip", hidden: true});
+    const node = panel("Traffic over time", "pkt-time", h("div", {class: "pkt-time-wrap"}, canvas, tip));
+    if (!r.packets.length) return node;
+    const t0 = r.packets[0].time, span = Math.max(r.duration, 1e-3), N = 90;
+    const top = r.protocols.slice(0, 6).map(x => x.name);
+    const keyOf = p => top.includes(p.proto) ? p.proto : "other";
+    const buckets = Array.from({length: N}, () => ({total: 0}));
+    for (const p of r.packets) {
+      const b = buckets[Math.min(N - 1, Math.floor((p.time - t0) / span * N))];
+      const k = keyOf(p); b[k] = (b[k] || 0) + 1; b.total++;
+    }
+    const peak = Math.max(1, ...buckets.map(b => b.total));
+    const keys = [...top, "other"];
+    const color = k => PROTO_COLORS[k.toLowerCase().replace(/[^a-z0-9]/g, "")] || "#6b6b6b";
+    node.append(h("div", {class: "pkt-legend"}, keys.filter(k => buckets.some(b => b[k])).map(k => h("span", null, h("i", {style: `background:${color(k)}`}), k))));
+    let started = 0, hover = -1;
+    const draw = now => {
+      const w = canvas.clientWidth, hgt = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+      if (!w) return;
+      if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(hgt * dpr); }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, hgt);
+      const t = motion.still ? 1e9 : now - started;
+      const bw = w / N, base = hgt - 18;
+      ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1;
+      for (const k of [0.25, 0.5, 0.75]) { ctx.beginPath(); ctx.moveTo(0, base - base * k); ctx.lineTo(w, base - base * k); ctx.stroke(); }
+      let busy = false;
+      buckets.forEach((b, i) => {
+        const local = Math.min(1, Math.max(0, (t - i * 9) / 520));      // each bar rises a little after the one before
+        if (local < 1) busy = true;
+        const grow = 1 - (1 - local) ** 3;
+        let y = base;
+        for (const k of keys) {
+          if (!b[k]) continue;
+          const bh = b[k] / peak * (base - 6) * grow;
+          ctx.fillStyle = color(k); ctx.globalAlpha = hover === -1 || hover === i ? 0.9 : 0.35;
+          ctx.fillRect(i * bw + 1, y - bh, Math.max(1, bw - 2), bh);
+          y -= bh;
+        }
+        if (b.total && local > 0) { ctx.globalAlpha = 0.9 * grow; ctx.shadowColor = color(keys.find(k => b[k])); ctx.shadowBlur = 10;
+          ctx.fillRect(i * bw + 1, y - 1.5, Math.max(1, bw - 2), 1.5); ctx.shadowBlur = 0; }
+      });
+      ctx.globalAlpha = 1; ctx.fillStyle = "#8a8a8a"; ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textBaseline = "alphabetic";
+      ctx.textAlign = "left"; ctx.fillText("0 s", 2, hgt - 3);
+      ctx.textAlign = "right"; ctx.fillText(span.toFixed(span < 10 ? 2 : 0) + " s", w - 2, hgt - 3);
+      if (busy) requestAnimationFrame(draw);
+    };
+    canvas.onpointermove = event => {
+      const rect = canvas.getBoundingClientRect();
+      const i = Math.min(N - 1, Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * N)));
+      if (i !== hover) { hover = i; requestAnimationFrame(draw); }
+      const b = buckets[i];
+      tip.hidden = !b.total;
+      tip.replaceChildren(h("b", null, `${(i * span / N).toFixed(2)}–${((i + 1) * span / N).toFixed(2)} s · ${b.total} packets`),
+        ...keys.filter(k => b[k]).map(k => h("span", null, h("i", {style: `background:${color(k)}`}), `${k} ${b[k]}`)));
+      tip.style.left = Math.min(rect.width - 190, Math.max(0, event.clientX - rect.left + 12)) + "px";
+    };
+    canvas.onpointerleave = () => { hover = -1; tip.hidden = true; requestAnimationFrame(draw); };
+    new ResizeObserver(() => requestAnimationFrame(draw)).observe(canvas);
+    requestAnimationFrame(now => { started = now; draw(now); });
+    return node;
+  }
+
   function buildPackets() {
     const file = h("input", {type: "file", accept: ".pcap,.pcapng,.cap,.dmp"});
     const drop = h("label", {class: "dropzone"}, file, h("b", null, "Open a capture file"), h("span", null, "Drop a .pcap or .pcapng here, or click to choose. Up to 300 MB."));
@@ -1119,6 +1239,7 @@ const security = (() => {
       const r = result, total = Math.max(1, r.bytes);
       put(out, h("div", {class: "stat-row"}, stat(r.packets.length, "packets"), stat(fmtBytes(r.bytes), "on the wire"), stat(r.duration.toFixed(1) + " s", "duration"),
           stat(r.conversations.length, "conversations"), stat(r.format, name)),
+        timeline(r),
         r.truncated ? h("p", {class: "sec-error"}, "⚠ The file ends mid-packet or exceeds the packet limit; the rest was skipped.") : null,
         h("div", {class: "pkt-summary"},
           panel("Protocols", "", h("div", {class: "protos"}, r.protocols.slice(0, 14).map(x => h("button", {type: "button", class: "proto-bar", "data-p": x.name.toLowerCase().replace(/[^a-z0-9]/g, ""),
@@ -1148,7 +1269,7 @@ const security = (() => {
         await new Promise(r => setTimeout(r, 30));
         result = packets.analyze(buffer);
         render(f.name);
-        note(`Opened ${f.name}: ${result.packets.length} packets`);
+        note(`Opened ${f.name}: ${result.packets.length} packets`, {tool: "pcap", title: `Opened ${f.name}`, body: `${result.packets.length.toLocaleString()} packets decoded`});
       } catch (error) { put(out, failure(error.message)); }
     };
     file.onchange = () => load(file.files[0]);
@@ -1174,8 +1295,10 @@ const security = (() => {
     if (!panes[id]) { panes[id] = BUILD[id](); main.append(panes[id].node); }
     for (const [key, pane] of Object.entries(panes)) pane.node.hidden = key !== id;
     for (const button of nav.querySelectorAll("button[data-tool]")) button.setAttribute("aria-pressed", String(button.dataset.tool === id));
+    const changed = current !== id;
     current = id;
     panes[id].show(params);
+    if (changed) { motion.enter(panes[id].node); motion.decode(panes[id].node.querySelector(".sec-head h1")); }
   }
 
   function setThreat(summary) {
@@ -1192,5 +1315,6 @@ const security = (() => {
   $("threat").onclick = () => open("kev");
   call("kev", {query: ""}).then(setThreat).catch(() => { $("threat").hidden = true; });
 
-  return {open, shown() { if (!current) open("audit"); }, get threat() { return kevSummary; }, extractIocs, analyzePassword, md5: s => md5(encoder.encode(s))};
+  return {open, shown() { if (!current) open("audit"); else motion.enter(panes[current].node); },
+    tools: TOOLS.flatMap(([group, tools]) => tools.map(([id, code, name, desc]) => ({id, code, name, desc, group}))), get threat() { return kevSummary; }, extractIocs, analyzePassword, md5: s => md5(encoder.encode(s))};
 })();
