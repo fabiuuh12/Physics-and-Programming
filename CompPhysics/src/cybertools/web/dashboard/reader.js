@@ -285,7 +285,7 @@ const reader = (() => {
     ctx.lineWidth = 1.1;
     for (const [key, list] of groups) {
       if (list.length < 2) continue;
-      const color = key.startsWith("figure") ? "rgba(250,204,21,.55)" : "rgba(56,200,255,.55)";
+      const color = key.startsWith("figure") ? "rgba(250,204,21,.55)" : "rgba(56,255,149,.55)";
       ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 6;
       for (let i = 1; i < list.length; i++) {
         const a = list[i - 1], b = list[i];

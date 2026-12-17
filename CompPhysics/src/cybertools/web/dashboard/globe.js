@@ -20,7 +20,7 @@ void main(){
   if (r2 > 1.0) {
     float d = sqrt(r2) - 1.0;
     float glow = exp(-d * 9.0) * 0.85 + exp(-d * 30.0) * 0.6;
-    color = vec4(vec3(0.25, 0.62, 1.0) * glow, glow);
+    color = vec4(vec3(0.22, 1.0, 0.58) * glow, glow);
     return;
   }
   float z = sqrt(1.0 - r2);
@@ -33,23 +33,24 @@ void main(){
   vec2 dx = dFdx(uv), dy = dFdy(uv), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
   if (abs(dx2.x) < abs(dx.x)) dx = dx2; if (abs(dy2.x) < abs(dy.x)) dy = dy2;
   vec3 base = textureGrad(tex, uv, dx, dy).rgb;
+  float ocean = smoothstep(0.05, 0.25, base.b - max(base.r, base.g));
+  base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.3) * vec3(0.82, 1.05, 0.88);  // muted tactical tint
   float light = dot(w, sun);
   float day = smoothstep(-0.12, 0.18, light);
-  vec3 night = base * vec3(0.30, 0.40, 0.62) + vec3(0.01, 0.03, 0.08);
-  float ocean = smoothstep(0.05, 0.25, base.b - max(base.r, base.g));
+  vec3 night = base * vec3(0.26, 0.42, 0.32) + vec3(0.01, 0.04, 0.02);
   vec3 lit = base * (0.55 + 0.75 * max(light, 0.0));
   vec3 viewSun = rx(lat0) * ry(-lon0) * sun;
   vec3 h = normalize(viewSun + vec3(0.0, 0.0, 1.0));
-  lit += vec3(0.55, 0.75, 1.0) * pow(max(dot(n, h), 0.0), 90.0) * ocean * 0.35;
+  lit += vec3(0.55, 1.0, 0.75) * pow(max(dot(n, h), 0.0), 90.0) * ocean * 0.35;
   vec3 col = mix(night, lit, day);
   // graticule
   float gx = abs(fract(lon / (PI / 12.0)) - 0.5), gy = abs(fract(lat / (PI / 12.0)) - 0.5);
   float grid = (1.0 - smoothstep(0.0, 0.012 / max(z, 0.15), 0.5 - gx)) + (1.0 - smoothstep(0.0, 0.012 / max(z, 0.15), 0.5 - gy));
-  col += vec3(0.15, 0.5, 0.9) * clamp(grid, 0.0, 1.0) * 0.16;
+  col += vec3(0.15, 0.9, 0.5) * clamp(grid, 0.0, 1.0) * 0.16;
   // terminator glow and atmosphere rim
   col += vec3(1.0, 0.45, 0.15) * exp(-abs(light) * 18.0) * 0.12;
   float fres = pow(1.0 - z, 2.5);
-  col = mix(col, vec3(0.35, 0.72, 1.0), fres * 0.75);
+  col = mix(col, vec3(0.3, 1.0, 0.6), fres * 0.75);
   color = vec4(col, 1.0);
 }`;
 
@@ -264,7 +265,7 @@ class OrbitGlobe {
         const hidden = p.z < 0 && Math.hypot(p.x - cx, p.y - cy) < R;
         if ((p.z >= 0) === front && !hidden) { pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; } else pen = false;
       }
-      ctx.strokeStyle = front ? "rgba(120,210,255,.55)" : "rgba(120,210,255,.14)";
+      ctx.strokeStyle = front ? "rgba(120,255,183,.55)" : "rgba(120,255,183,.14)";
       ctx.lineWidth = front ? 1.2 : 1;
       ctx.setLineDash(front ? [] : [3, 5]);
       ctx.stroke();
@@ -284,7 +285,7 @@ class OrbitGlobe {
         pts.push(p);
       }
       ctx.lineWidth = 1.3;
-      ctx.strokeStyle = "rgba(94,231,255,.55)"; ctx.shadowColor = "#38c8ff"; ctx.shadowBlur = 6;
+      ctx.strokeStyle = "rgba(94,255,169,.55)"; ctx.shadowColor = "#38ff95"; ctx.shadowBlur = 6;
       ctx.beginPath();
       let pen = false;
       for (const p of pts) { if (p.hidden) { pen = false; continue; } pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; }
@@ -294,7 +295,7 @@ class OrbitGlobe {
         const k = Math.floor(((time / 1600 + arc.seed) % 1) * 48);
         const p = pts[k];
         if (!p.hidden) {
-          ctx.fillStyle = "#e0faff"; ctx.shadowColor = "#5ee7ff"; ctx.shadowBlur = 10;
+          ctx.fillStyle = "#e0ffee"; ctx.shadowColor = "#5effa9"; ctx.shadowBlur = 10;
           ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
         }
       }
@@ -310,7 +311,7 @@ class OrbitGlobe {
         ctx.strokeStyle = `rgba(250,204,21,${1 - phase})`; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(s.x, s.y, 6 + phase * 22, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = main ? "#facc15" : "#5ee7ff";
+      ctx.fillStyle = main ? "#facc15" : "#5effa9";
       ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
       ctx.beginPath(); ctx.arc(s.x, s.y, main ? 5 : 3.4, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
@@ -320,9 +321,9 @@ class OrbitGlobe {
         const text = p.host + (p.city ? " · " + p.city : "");
         ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
         const w = ctx.measureText(text).width;
-        ctx.fillStyle = "rgba(6,16,30,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(94,231,255,.6)";
+        ctx.fillStyle = "rgba(12,19,15,.88)"; ctx.strokeStyle = main ? "rgba(250,204,21,.6)" : "rgba(94,255,169,.6)";
         ctx.beginPath(); ctx.roundRect(s.x + 10, s.y - 22, w + 12, 18, 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#e8f4ff"; ctx.textAlign = "left";
+        ctx.fillStyle = "#e8fff3"; ctx.textAlign = "left";
         ctx.fillText(text, s.x + 16, s.y - 9);
       }
       ctx.globalAlpha = 1;
@@ -350,25 +351,25 @@ class OrbitGlobe {
     const satHidden = sat.z < 0 && Math.hypot(sat.x - cx, sat.y - cy) < R;
     if (!satHidden) {
       if (surface.z > 0) {
-        ctx.strokeStyle = "rgba(94,231,255,.25)"; ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = "rgba(94,255,169,.25)"; ctx.setLineDash([2, 3]);
         ctx.beginPath(); ctx.moveTo(sat.x, sat.y); ctx.lineTo(surface.x, surface.y); ctx.stroke(); ctx.setLineDash([]);
       }
       ctx.save(); ctx.translate(sat.x, sat.y);
-      ctx.shadowColor = "#5ee7ff"; ctx.shadowBlur = 14;
-      ctx.fillStyle = "#1e3a5f"; ctx.strokeStyle = "#7dd3fc"; ctx.lineWidth = 1;
+      ctx.shadowColor = "#5effa9"; ctx.shadowBlur = 14;
+      ctx.fillStyle = "#2b3f35"; ctx.strokeStyle = "#7dfcb8"; ctx.lineWidth = 1;
       ctx.fillRect(-15, -3, 10, 6); ctx.strokeRect(-15, -3, 10, 6);
       ctx.fillRect(5, -3, 10, 6); ctx.strokeRect(5, -3, 10, 6);
-      ctx.fillStyle = "#e0f2fe"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e0feee"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       if (this.callout) {
         ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
         const lines = this.callout;
         const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18;
         const bx = sat.x + (sat.x > cx ? 18 : -18 - w), by = sat.y - 14 - lines.length * 15;
-        ctx.fillStyle = "rgba(6,16,30,.9)"; ctx.strokeStyle = "rgba(94,231,255,.45)";
+        ctx.fillStyle = "rgba(12,19,15,.9)"; ctx.strokeStyle = "rgba(94,255,169,.45)";
         ctx.beginPath(); ctx.roundRect(bx, by, w, lines.length * 15 + 10, 6); ctx.fill(); ctx.stroke();
         ctx.textAlign = "left";
-        lines.forEach((l, i) => { ctx.fillStyle = i ? "#9fb6cc" : "#e8f4ff"; ctx.font = (i ? "" : "600 ") + "11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.fillText(l, bx + 9, by + 17 + i * 15); });
+        lines.forEach((l, i) => { ctx.fillStyle = i ? "#abc0b2" : "#e8fff3"; ctx.font = (i ? "" : "600 ") + "11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.fillText(l, bx + 9, by + 17 + i * 15); });
       }
     }
   }

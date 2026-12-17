@@ -1,13 +1,21 @@
 "use strict";
 // Security toolkit for the ORBIT console: recon, threat intelligence and a crypto lab.
-// Network checks run on the local server (security.py); the crypto lab runs entirely in the browser.
+// Network checks run on the local server (security.py); the crypto lab and packet viewer run entirely in the browser.
 const security = (() => {
   const SEV = ["critical", "high", "medium", "low", "info"];
   const TOOLS = [
     ["Recon", [
       ["audit", "AUD", "Site audit", "Headers, TLS, DNS, email, registration"],
-      ["subdomains", "SUB", "Subdomains", "Certificate-transparency logs"],
+      ["lookup", "DIG", "Host lookup", "DNS, reverse DNS, network owner"],
+      ["fingerprint", "WEB", "Tech fingerprint", "Servers, frameworks, CMS, analytics"],
       ["ports", "PRT", "Port check", "Common services on a host you own"],
+    ]],
+    ["OSINT", [
+      ["subdomains", "SUB", "Subdomains", "Certificate-transparency logs"],
+      ["wayback", "WBK", "Wayback history", "Archived snapshots, URLs, hosts"],
+    ]],
+    ["Traffic", [
+      ["pcap", "PCP", "Packet viewer", "Wireshark-style pcap analysis"],
     ]],
     ["Threat intel", [
       ["kev", "KEV", "Exploited now", "CISA known-exploited catalog"],
@@ -931,11 +939,232 @@ const security = (() => {
       show() { input.focus(); }};
   }
 
+  // ---------------------------------------------------------------- host lookup (dig / host / whois)
+  const fmtBytes = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(2) + " GB";
+  const pivot = (label, tool, target) => h("button", {class: "mini", type: "button", onclick: () => open(tool, {target, run: true})}, label);
+  function networkPanel(info, address) {
+    if (!info) return panel("Network owner", "", h("p", {class: "muted small"}, address ? "No registry data for this address." : "No address to look up."));
+    return panel("Network owner", "", kv([["Address", address], ["ASN", info.asn ? "AS" + info.asn : ""], ["Organisation", info.org], ["ISP", info.isp],
+      ["Domain", info.domain], ["Location", [info.city, info.region, info.country].filter(Boolean).join(", ")]]));
+  }
+  function buildLookup() {
+    const input = h("input", {placeholder: "example.com or 8.8.8.8", spellcheck: "false", "aria-label": "Domain or IP address"});
+    const go = h("button", {class: "primary"}, "Look up");
+    const out = h("div", {class: "sec-results"});
+    out.append(emptyState("Resolve a domain or an IP address",
+      "Like dig, host and whois: every common DNS record for a domain, or the reverse-DNS name, network owner (ASN) and location of an IP address.",
+      "Sources: Cloudflare DNS over HTTPS and ipwho.is. Passive: nothing is sent to the target."));
+    const lookup = value => { input.value = value; form.requestSubmit(); };
+    const form = h("form", {class: "sec-form", onsubmit: async event => {
+      event.preventDefault();
+      const target = hostOf(input.value.trim());
+      if (!target) return;
+      go.disabled = true;
+      put(out, scanning(`Resolving ${target}…`));
+      try {
+        const r = await call("lookup", {target});
+        if (r.kind === "ip") {
+          put(out, h("div", {class: "stat-row"}, stat(r.query, "IPv" + r.version), stat(r.scope, "scope"), stat(r.ptr.length, "PTR names")),
+            h("div", {class: "audit-grid"},
+              panel("Reverse DNS", "", r.ptr.length ? h("div", {class: "pivots"}, r.ptr.map(name => h("button", {class: "linkish", type: "button", onclick: () => lookup(name)}, name)))
+                : h("p", {class: "muted small"}, "No PTR record for this address.")),
+              networkPanel(r.network, r.query)));
+        } else {
+          const rows = Object.entries(r.records).flatMap(([type, list]) => list.map(entry => ({type, ...entry})));
+          const value = row => ["A", "AAAA"].includes(row.type) ? h("button", {class: "linkish", type: "button", onclick: () => lookup(row.value)}, row.value) : row.value;
+          put(out, h("div", {class: "stat-row"}, stat(r.address || "—", "address"), stat(rows.length, "records"), stat(r.dnssec ? "signed" : "unsigned", "DNSSEC")),
+            h("div", {class: "row"}, h("span", {class: "muted small"}, "Pivot:"), pivot("Tech fingerprint", "fingerprint", r.query), pivot("Wayback history", "wayback", r.query),
+              pivot("Subdomains", "subdomains", r.query), pivot("Site audit", "audit", r.query), h("span", {class: "spacer"}),
+              copyButton(() => rows.map(x => `${x.name}\t${x.ttl ?? ""}\tIN\t${x.type}\t${x.value}`).join("\n"), "Copy as zone file")),
+            h("div", {class: "audit-grid"},
+              panel("DNS records", "", rows.length ? h("table", {class: "records"}, h("tbody", null, rows.map(x =>
+                h("tr", null, h("td", {class: "rtype"}, x.type), h("td", null, value(x)), h("td", {class: "muted ttl"}, x.ttl != null ? x.ttl + "s" : ""))))) : h("p", {class: "muted"}, "No records.")),
+              networkPanel(r.network, r.address)));
+        }
+        note(`Looked up ${r.query}`);
+      } catch (error) { put(out, failure(error.message)); }
+      finally { go.disabled = false; }
+    }}, input, go);
+    return {node: h("div", {class: "sec-pane"}, head("Host lookup", "DNS records, reverse DNS and network ownership, in the spirit of dig, host and whois."), form, out),
+            show(params) { if (params?.target) input.value = params.target; if (params?.run) form.requestSubmit(); else input.focus(); }};
+  }
+
+  // ---------------------------------------------------------------- technology fingerprint (WhatWeb)
+  function buildFingerprint() {
+    const input = h("input", {placeholder: "example.com", spellcheck: "false", "aria-label": "Website"});
+    const go = h("button", {class: "primary"}, "Fingerprint");
+    const out = h("div", {class: "sec-results"});
+    out.append(emptyState("Identify a website's technology stack",
+      "Like WhatWeb: recognises web servers, CDNs and firewalls, languages, frameworks, CMSs, JavaScript libraries and analytics from one ordinary page request, and flags disclosed or outdated versions.",
+      "Reads the home page's response headers, cookie names and HTML, the same as a browser visit."));
+    const form = h("form", {class: "sec-form", onsubmit: async event => {
+      event.preventDefault();
+      const target = hostOf(input.value.trim());
+      if (!target) return;
+      go.disabled = true;
+      put(out, scanning(`Requesting https://${target}/ and matching signatures…`));
+      try {
+        const r = await call("fingerprint", {target});
+        const groups = new Map();
+        for (const t of r.technologies) groups.set(t.category, [...(groups.get(t.category) || []), t]);
+        put(out, h("div", {class: "stat-row"}, stat(r.technologies.length, "technologies"), stat(r.status, "HTTP status"), stat(r.ms + " ms", "response"), stat(fmtBytes(r.bytes), "read")),
+          r.title ? h("p", {class: "target-line"}, h("span", {class: "muted"}, "Title  "), r.title, h("span", {class: "muted"}, "  ·  "), link(r.url, r.url)) : null,
+          h("div", {class: "techs"}, [...groups].map(([category, list], i) => h("article", {class: "tech-group", style: `animation-delay:${i * 50}ms`}, h("h3", null, category),
+            list.map(t => h("div", {class: "tech"}, h("b", null, t.name), t.version ? chip("v" + t.version, "ok") : null, h("small", null, t.evidence)))))),
+          panel("Findings", "", findingsList(r.findings, "No disclosed or outdated versions found.")),
+          h("details", null, h("summary", null, `Response headers (${r.headers.length})`), h("pre", null, r.headers.map(x => `${x.name}: ${x.value}`).join("\n"))));
+        note(`Fingerprinted ${r.host}: ${r.technologies.map(t => t.name).slice(0, 4).join(", ") || "nothing recognised"}`);
+      } catch (error) { put(out, failure(error.message)); }
+      finally { go.disabled = false; }
+    }}, input, go);
+    return {node: h("div", {class: "sec-pane"}, head("Tech fingerprint", "What a website runs on, from its headers, cookies and page source."), form, out),
+            show(params) { if (params?.target) input.value = params.target; if (params?.run) form.requestSubmit(); else input.focus(); }};
+  }
+
+  // ---------------------------------------------------------------- Wayback Machine (OSINT)
+  function buildWayback() {
+    const input = h("input", {placeholder: "example.com", spellcheck: "false", "aria-label": "Domain"});
+    const go = h("button", {class: "primary"}, "Search archive");
+    const out = h("div", {class: "sec-results"});
+    out.append(emptyState("Look into a domain's past",
+      "The Internet Archive has crawled the web since 1996. See when a site was captured, browse old versions, and list the URLs and subdomains the archive has seen, including pages that no longer exist.",
+      "Source: the Wayback Machine's public CDX index. Large domains can take up to a minute."));
+    let data = null, kind = "all";
+    const filterBox = h("input", {type: "search", placeholder: "Filter URLs", spellcheck: "false"});
+    const kinds = h("div", {class: "ops"});
+    const tableHost = h("div", {class: "scroll-table"});
+    const visible = () => (data.urls || []).filter(u => (kind === "all" || u.kind === kind) && (!filterBox.value.trim() || u.url.toLowerCase().includes(filterBox.value.trim().toLowerCase())));
+    const renderTable = () => {
+      const rows = visible();
+      for (const b of kinds.children) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
+      put(tableHost, rows.length ? h("table", {class: "subs"}, h("thead", null, h("tr", null, ["First archived", "Type", "Status", "URL"].map(t => h("th", null, t)))),
+        h("tbody", null, rows.slice(0, 800).map(u => h("tr", null, h("td", {class: "mono"}, u.first), h("td", null, chip(u.kind)), h("td", {class: "num"}, u.status),
+          h("td", {class: "name wide"}, link(u.url, u.link)))))) : h("p", {class: "muted"}, "No archived URLs match."),
+        rows.length > 800 ? h("p", {class: "muted small"}, `Showing 800 of ${rows.length}.`) : null);
+    };
+    filterBox.oninput = renderTable;
+    kinds.onclick = event => { const b = event.target.closest("button"); if (b) { kind = b.dataset.kind; renderTable(); } };
+    const form = h("form", {class: "sec-form", onsubmit: async event => {
+      event.preventDefault();
+      const target = hostOf(input.value.trim());
+      if (!target) return;
+      go.disabled = true; kind = "all"; filterBox.value = "";
+      put(out, scanning(`Querying the Wayback Machine for ${target}…`));
+      try {
+        data = await call("wayback", {target});
+        const peak = Math.max(1, ...data.years.map(y => y.days));
+        put(kinds, h("button", {type: "button", "data-kind": "all"}, `all ${data.urls?.length ?? 0}`),
+          Object.entries(data.kinds).map(([k, n]) => h("button", {type: "button", "data-kind": k}, `${k} ${n}`)));
+        put(out, h("div", {class: "stat-row"}, stat(data.captures, "days captured"), stat(data.first || "—", "first capture"), stat(data.last || "—", "latest capture"),
+            stat(data.urls ? data.urls.length : "—", "archived URLs"), stat(data.hosts.length, "hosts seen")),
+          data.partial ? h("p", {class: "sec-error"}, "⚠ " + data.partial) : null,
+          h("div", {class: "row"}, data.first_link ? link("Oldest snapshot ↗", data.first_link) : null, data.last_link ? link("Latest snapshot ↗", data.last_link) : null,
+            pivot("Host lookup", "lookup", data.host), pivot("Tech fingerprint", "fingerprint", data.host)),
+          data.years.length ? panel("Home page captures per year", "", h("div", {class: "years"}, data.years.map((y, i) =>
+            h("div", {class: "year", title: `${y.year}: captured on ${y.days} days`, style: `--h:${Math.max(3, y.days / peak * 100)}%;animation-delay:${i * 25}ms`}, h("i"), h("span", null, "’" + y.year.slice(2)))))) : null,
+          data.hosts.length ? panel("Hosts in the archive", "", h("div", {class: "pivots"}, data.hosts.map(x =>
+            h("button", {class: "linkish", type: "button", title: `${x.urls} archived URLs`, onclick: () => open("lookup", {target: x.host, run: true})}, x.host, h("small", null, " " + x.urls))))) : null,
+          data.urls ? panel("Archived URLs", "", h("div", {class: "row"}, filterBox, h("span", {class: "spacer"}), copyButton(() => visible().map(u => u.url).join("\n"), "Copy URLs"),
+            h("button", {class: "mini", type: "button", onclick: () => download(`orbit-wayback-${data.host}.txt`, "text/plain", data.urls.map(u => u.url).join("\n"))}, "Export")), kinds, tableHost) : null);
+        if (data.urls) renderTable();
+        note(`Wayback: ${data.host} captured on ${data.captures} days since ${data.first || "never"}`);
+      } catch (error) { put(out, failure(error.message)); }
+      finally { go.disabled = false; }
+    }}, input, go);
+    return {node: h("div", {class: "sec-pane"}, head("Wayback history", "Archived snapshots, URLs and hosts for a domain from the Internet Archive."), form, out),
+            show(params) { if (params?.target) input.value = params.target; if (params?.run) form.requestSubmit(); else input.focus(); }};
+  }
+
+  // ---------------------------------------------------------------- packet viewer (Wireshark)
+  function buildPackets() {
+    const file = h("input", {type: "file", accept: ".pcap,.pcapng,.cap,.dmp"});
+    const drop = h("label", {class: "dropzone"}, file, h("b", null, "Open a capture file"), h("span", null, "Drop a .pcap or .pcapng here, or click to choose. Up to 300 MB."));
+    const out = h("div", {class: "sec-results"});
+    const intro = emptyState("Inspect network traffic",
+      "Like Wireshark: open a capture to see every packet with protocol decoding (Ethernet, ARP, IPv4/IPv6, TCP, UDP, ICMP, DNS, HTTP, TLS server names, SSH), conversations, top talkers, DNS queries and the servers contacted.",
+      "The file is parsed in your browser and never uploaded. Record one with Wireshark, or in a terminal: sudo tcpdump -i en0 -w capture.pcap");
+    out.append(intro);
+    let result = null, shown = [], limit = 1000, selected = null;
+    const filterBox = h("input", {type: "search", class: "pkt-filter", placeholder: "Display filter: tcp port 443 · dns · host 10.0.0.2 · !arp · tls or http", spellcheck: "false", "aria-label": "Display filter"});
+    const count = h("span", {class: "muted small"});
+    const list = h("div", {class: "pkt-list"});
+    const detail = h("div", {class: "pkt-detail"});
+    const fmtTime = t => t.toFixed(6);
+    const renderList = () => {
+      let test;
+      try { test = packets.compile(filterBox.value); filterBox.classList.remove("bad"); } catch { filterBox.classList.add("bad"); return; }
+      shown = result.packets.filter(test);
+      count.textContent = `${shown.length.toLocaleString()} of ${result.packets.length.toLocaleString()} packets`;
+      put(list, h("table", {class: "pkts"}, h("thead", null, h("tr", null, ["No.", "Time", "Source", "Destination", "Protocol", "Length", "Info"].map(t => h("th", null, t)))),
+        h("tbody", null, shown.slice(0, limit).map(p => h("tr", {"data-n": p.n, "data-p": p.proto.toLowerCase().replace(/[^a-z0-9]/g, ""), class: p.n === selected ? "sel" : ""},
+          h("td", {class: "num"}, p.n), h("td", {class: "num"}, fmtTime(p.time)), h("td", null, p.src), h("td", null, p.dst), h("td", {class: "proto"}, p.proto),
+          h("td", {class: "num"}, p.length), h("td", {class: "info"}, p.info))))),
+        shown.length > limit ? h("button", {class: "mini more", type: "button", onclick: () => { limit += 2000; renderList(); }}, `Show more (${(shown.length - limit).toLocaleString()} hidden)`) : null);
+    };
+    const showPacket = n => {
+      const p = result.packets[n - 1];
+      if (!p) return;
+      selected = n;
+      for (const row of list.querySelectorAll("tr.sel")) row.classList.remove("sel");
+      list.querySelector(`tr[data-n="${n}"]`)?.classList.add("sel");
+      put(detail, h("div", {class: "layers"}, h("h3", null, `Packet ${n}`), p.layers.map((layer, i) =>
+          h("details", {open: i > 0 ? true : null}, h("summary", null, layer.name), kv(layer.fields.map(([k, v]) => [k, String(v)]))))),
+        h("div", {class: "hexwrap"}, h("div", {class: "row"}, h("h3", null, "Bytes"), h("span", {class: "spacer"}), copyButton(() => Array.from(p.data, b => b.toString(16).padStart(2, "0")).join(""), "Copy hex")),
+          h("pre", {class: "hex"}, packets.hexdump(p.data))));
+    };
+    list.onclick = event => { const row = event.target.closest("tr[data-n]"); if (row) showPacket(+row.dataset.n); };
+    filterBox.oninput = () => { limit = 1000; renderList(); };
+    const applyFilter = value => { filterBox.value = value; limit = 1000; renderList(); list.scrollIntoView({behavior: "smooth", block: "nearest"}); };
+    const render = name => {
+      const r = result, total = Math.max(1, r.bytes);
+      put(out, h("div", {class: "stat-row"}, stat(r.packets.length, "packets"), stat(fmtBytes(r.bytes), "on the wire"), stat(r.duration.toFixed(1) + " s", "duration"),
+          stat(r.conversations.length, "conversations"), stat(r.format, name)),
+        r.truncated ? h("p", {class: "sec-error"}, "⚠ The file ends mid-packet or exceeds the packet limit; the rest was skipped.") : null,
+        h("div", {class: "pkt-summary"},
+          panel("Protocols", "", h("div", {class: "protos"}, r.protocols.slice(0, 14).map(x => h("button", {type: "button", class: "proto-bar", "data-p": x.name.toLowerCase().replace(/[^a-z0-9]/g, ""),
+            onclick: () => applyFilter(x.name.toLowerCase())}, h("span", null, x.name), h("i", {style: `--w:${x.bytes / total * 100}%`}), h("small", null, `${x.packets.toLocaleString()} · ${(x.bytes / total * 100).toFixed(1)}%`))))),
+          panel("Top talkers", "", r.talkers.length ? h("table", {class: "mini-table"}, h("tbody", null, r.talkers.slice(0, 10).map(t => h("tr", null,
+            h("td", null, h("button", {class: "linkish", type: "button", onclick: () => applyFilter("host " + t.address)}, t.address)), h("td", {class: "num"}, t.packets.toLocaleString()), h("td", {class: "num"}, fmtBytes(t.bytes)))))) : h("p", {class: "muted small"}, "No IP traffic.")),
+          panel("Servers contacted", "", r.servers.length ? h("table", {class: "mini-table"}, h("tbody", null, r.servers.slice(0, 12).map(s => h("tr", null,
+            h("td", null, h("button", {class: "linkish", type: "button", onclick: () => applyFilter(s.name)}, s.name)), h("td", {class: "muted"}, s.how), h("td", {class: "num"}, s.packets))))) : h("p", {class: "muted small"}, "No TLS server names or HTTP hosts seen.")),
+          panel("DNS queries", "", r.dns.length ? h("table", {class: "mini-table"}, h("tbody", null, r.dns.slice(0, 12).map(q => h("tr", null,
+            h("td", null, h("button", {class: "linkish", type: "button", onclick: () => applyFilter(q.name)}, q.name)), h("td", {class: "muted"}, q.types.join(" ")),
+            h("td", {class: q.failed ? "bad" : "muted"}, q.failed ? "failed" : q.answers.slice(0, 2).join(", ")))))) : h("p", {class: "muted small"}, "No DNS traffic."))),
+        h("details", null, h("summary", null, `Conversations (${r.conversations.length})`), h("table", {class: "subs"},
+          h("thead", null, h("tr", null, ["Transport", "Endpoint A", "Endpoint B", "Protocol", "Packets", "Bytes", "Duration"].map(t => h("th", null, t)))),
+          h("tbody", null, r.conversations.slice(0, 200).map(c => h("tr", null, h("td", null, c.transport), h("td", {class: "mono"}, c.a), h("td", {class: "mono"}, c.b), h("td", null, c.proto),
+            h("td", {class: "num"}, c.packets.toLocaleString()), h("td", {class: "num"}, fmtBytes(c.bytes)), h("td", {class: "num"}, (c.end - c.start).toFixed(2) + " s")))))),
+        h("div", {class: "row"}, filterBox, count), list, detail);
+      selected = null; limit = 1000; filterBox.value = "";
+      put(detail, h("p", {class: "muted small"}, "Select a packet to see its decoded layers and bytes."));
+      renderList();
+    };
+    const load = async f => {
+      if (!f) return;
+      if (f.size > 300 * 1024 * 1024) { put(out, failure("Captures over 300 MB are too large to open in the browser. Split it with editcap -c first.")); return; }
+      put(out, scanning(`Reading ${f.name} (${fmtBytes(f.size)})…`));
+      try {
+        const buffer = await f.arrayBuffer();
+        await new Promise(r => setTimeout(r, 30));
+        result = packets.analyze(buffer);
+        render(f.name);
+        note(`Opened ${f.name}: ${result.packets.length} packets`);
+      } catch (error) { put(out, failure(error.message)); }
+    };
+    file.onchange = () => load(file.files[0]);
+    drop.ondragover = event => { event.preventDefault(); drop.classList.add("over"); };
+    drop.ondragleave = () => drop.classList.remove("over");
+    drop.ondrop = event => { event.preventDefault(); drop.classList.remove("over"); load(event.dataTransfer.files[0]); };
+    return {node: h("div", {class: "sec-pane wide"}, head("Packet viewer", "Open pcap and pcapng captures and browse every packet, Wireshark-style, without uploading anything."), drop, out),
+            show() {}};
+  }
+
   // ---------------------------------------------------------------- navigation and threat level
   const BUILD = {audit: buildAudit, subdomains: buildSubdomains, ports: buildPorts, cve: buildCve, kev: buildKev, ioc: buildIoc,
-                 password: buildPassword, generate: buildGenerator, hash: buildHash, jwt: buildJwt, encode: buildEncoder};
+                 password: buildPassword, generate: buildGenerator, hash: buildHash, jwt: buildJwt, encode: buildEncoder,
+                 lookup: buildLookup, fingerprint: buildFingerprint, wayback: buildWayback, pcap: buildPackets};
   const nav = $("secTools"), main = $("secMain");
-  put(nav, h("div", {class: "sec-title"}, h("b", null, "TOOLKIT"), h("span", null, "11 modules")),
+  put(nav, h("div", {class: "sec-title"}, h("b", null, "TOOLKIT"), h("span", null, TOOLS.reduce((n, [, tools]) => n + tools.length, 0) + " modules")),
     ...TOOLS.map(([group, tools]) => h("section", null, h("h2", null, group), tools.map(([id, code, name, desc]) =>
       h("button", {type: "button", "data-tool": id, "aria-pressed": "false", onclick: () => open(id)},
         h("kbd", null, code), h("span", null, h("b", null, name), h("small", null, desc)))))));

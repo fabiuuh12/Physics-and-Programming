@@ -31,12 +31,12 @@
   const glyphs = "0123456789ABCDEF<>/{}[]#$%";
   let raf = 0;
   const rain = () => {
-    ctx.fillStyle = "rgba(2,6,14,.16)";
+    ctx.fillStyle = "rgba(5,9,7,.16)";
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     ctx.font = `${size - 2}px ui-monospace, Menlo, monospace`;
     for (let i = 0; i < columns; i++) {
       const y = drops[i] * size;
-      ctx.fillStyle = Math.random() < 0.04 ? "#e0f7ff" : "rgba(56,200,255,.55)";
+      ctx.fillStyle = Math.random() < 0.04 ? "#e0ffee" : "rgba(56,255,149,.55)";
       ctx.fillText(glyphs[(Math.random() * glyphs.length) | 0], i * size, y);
       drops[i] = y > innerHeight && Math.random() > 0.97 ? 0 : drops[i] + 0.9;
     }

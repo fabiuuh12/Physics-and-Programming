@@ -113,9 +113,9 @@ const board = (() => {
     box.innerHTML = `
       <div class="fg-gauge"><svg viewBox="0 0 200 116" aria-hidden="true">
         <defs><linearGradient id="fgGrad"><stop offset="0" stop-color="#ef4444"/><stop offset=".3" stop-color="#fb923c"/><stop offset=".5" stop-color="#facc15"/><stop offset=".72" stop-color="#a3e635"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
-        <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="rgba(125,147,173,.18)" stroke-width="16" stroke-linecap="round"/>
+        <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="rgba(138,160,145,.18)" stroke-width="16" stroke-linecap="round"/>
         <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#fgGrad)" stroke-width="16" stroke-linecap="round" opacity=".85"/>
-        <g class="fg-needle" style="transform:rotate(${angle}deg)"><line x1="100" y1="100" x2="100" y2="34" stroke="#f0f9ff" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="7" fill="#f0f9ff"/></g>
+        <g class="fg-needle" style="transform:rotate(${angle}deg)"><line x1="100" y1="100" x2="100" y2="34" stroke="#f0fff7" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="7" fill="#f0fff7"/></g>
       </svg><b style="color:${tone}">${value}</b><span>${text.replace(/[<>&]/g, "")}</span></div>
       <div class="fg-side"><h3>Crypto Fear &amp; Greed</h3>
         <div class="fg-compare"><span>Yesterday <b>${yesterday ?? "—"}</b></span><span>Last week <b>${week ?? "—"}</b></span></div>

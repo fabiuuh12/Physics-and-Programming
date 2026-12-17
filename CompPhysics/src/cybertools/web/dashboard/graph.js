@@ -8,7 +8,7 @@ const TYPES = {
   email:    {label: "Email",    color: "#60a5fa"},
   domain:   {label: "Domain",   color: "#a78bfa"},
   ticker:   {label: "Ticker",   color: "#f472b6"},
-  document: {label: "Document", color: "#e5e7eb"},
+  document: {label: "Document", color: "#e7e9e8"},
   phone:    {label: "Phone",    color: "#94a3b8"},
   ip:       {label: "IP",       color: "#ef4444"},
 };
@@ -194,11 +194,11 @@ class OrbitGraph {
       const grow = motion ? Math.min(1, (time - (l.born || 0)) / 500) : 1;
       const ex = s.x + (t.x - s.x) * grow, ey = s.y + (t.y - s.y) * grow;
       if (hot) {
-        ctx.strokeStyle = "rgba(56,200,255,.9)"; ctx.shadowColor = "rgba(56,200,255,.8)"; ctx.shadowBlur = 8;
+        ctx.strokeStyle = "rgba(56,255,149,.9)"; ctx.shadowColor = "rgba(56,255,149,.8)"; ctx.shadowBlur = 8;
         ctx.lineWidth = 1.5 * line;
       } else {
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = focus ? "rgba(70,84,100,.10)" : structural ? "rgba(140,170,190,.42)" : "rgba(95,110,130,.20)";
+        ctx.strokeStyle = focus ? "rgba(78,92,83,.10)" : structural ? "rgba(154,176,161,.42)" : "rgba(105,120,110,.20)";
         ctx.lineWidth = (structural ? 1.2 : 0.7) * line;
       }
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(ex, ey); ctx.stroke();
@@ -217,8 +217,8 @@ class OrbitGraph {
         const phase = ((time / 1000) * speed + (l.seed || 0)) % 1;
         const from = hot && t.id === this.selected ? t : s, to = from === s ? t : s;
         const px = from.x + (to.x - from.x) * phase, py = from.y + (to.y - from.y) * phase;
-        ctx.fillStyle = hot ? "#cdf3ff" : "rgba(250,204,21,.9)";
-        ctx.shadowColor = hot ? "#38c8ff" : "#facc15"; ctx.shadowBlur = 8;
+        ctx.fillStyle = hot ? "#cdffe4" : "rgba(250,204,21,.9)";
+        ctx.shadowColor = hot ? "#38ff95" : "#facc15"; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.arc(px, py, (hot ? 1.8 : 1.6) * line * Math.max(1, k * 0.8), 0, Math.PI * 2); ctx.fill();
       }
       ctx.shadowBlur = 0;
@@ -268,7 +268,7 @@ class OrbitGraph {
       ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
       if (n.type === "page" && n.status === "queued") {
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#07111f"; ctx.fill();
+        ctx.fillStyle = "#0d1410"; ctx.fill();
         ctx.setLineDash([2 * line, 2 * line]);
         ctx.strokeStyle = color; ctx.lineWidth = 1.4 * line; ctx.stroke();
         ctx.setLineDash([]);
@@ -345,10 +345,10 @@ class OrbitGraph {
     // Screen-space dot grid that pans with the view.
     const step = 34 * Math.max(0.6, Math.min(1.6, this.view.k));
     const ox = ((this.view.x % step) + step) % step, oy = ((this.view.y % step) + step) % step;
-    ctx.fillStyle = "rgba(120,150,170,.10)";
+    ctx.fillStyle = "rgba(134,156,141,.10)";
     for (let x = ox; x < width; x += step) for (let y = oy; y < height; y += step) ctx.fillRect(x, y, 1.2, 1.2);
     const glow = ctx.createRadialGradient(width / 2, height * 0.45, 0, width / 2, height * 0.45, Math.max(width, height) * 0.7);
-    glow.addColorStop(0, this.crawling ? "rgba(56,200,255,.07)" : "rgba(56,200,255,.04)");
+    glow.addColorStop(0, this.crawling ? "rgba(56,255,149,.07)" : "rgba(56,255,149,.04)");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
   }
@@ -367,12 +367,12 @@ class OrbitGraph {
     if (this.crawling && !this.reduced && ctx.createConicGradient) {
       const a = (time / 1000) * 1.4;
       const sweep = ctx.createConicGradient(a, root.x, root.y);
-      sweep.addColorStop(0, "rgba(56,200,255,.16)");
-      sweep.addColorStop(0.09, "rgba(56,200,255,0)");
-      sweep.addColorStop(1, "rgba(56,200,255,0)");
+      sweep.addColorStop(0, "rgba(56,255,149,.16)");
+      sweep.addColorStop(0.09, "rgba(56,255,149,0)");
+      sweep.addColorStop(1, "rgba(56,255,149,0)");
       ctx.fillStyle = sweep;
       ctx.beginPath(); ctx.arc(root.x, root.y, 440, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(56,200,255,.35)";
+      ctx.strokeStyle = "rgba(56,255,149,.35)";
       ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(root.x + Math.cos(a) * 440, root.y + Math.sin(a) * 440); ctx.stroke();
     }
   }
@@ -395,11 +395,11 @@ class OrbitGraph {
       const text = label.length > 34 ? label.slice(0, 33) + "…" : label;
       const offset = this.radius(n) * this.view.k + 15;
       const w = ctx.measureText(text).width;
-      ctx.fillStyle = "rgba(6,14,28,.9)";
+      ctx.fillStyle = "rgba(11,18,14,.9)";
       ctx.strokeStyle = (TYPES[n.type]?.color || "#888") + (important ? "aa" : "55");
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect(x - w / 2 - 6, y + offset - 11, w + 12, 16, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = important ? "#f4f7fb" : "#c0cbd8";
+      ctx.fillStyle = important ? "#f4fbf7" : "#c7d1ca";
       ctx.fillText(text, x, y + offset + 1);
     }
   }

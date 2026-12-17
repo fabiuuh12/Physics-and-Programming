@@ -161,7 +161,7 @@ const mission = (() => {
       c.setAttribute("stroke-dashoffset", -at * 100 + 25);
       svg.append(c); at += frac;
     };
-    if (!total) ring("#13233a", 1);
+    if (!total) ring("#1b2721", 1);
     for (const [t, n] of Object.entries(counts).sort((a, b) => b[1] - a[1])) ring(TYPES[t]?.color || "#888", n / total);
     const label = document.createElementNS(ns, "text"); label.setAttribute("x", 60); label.setAttribute("y", 58); label.setAttribute("text-anchor", "middle"); label.classList.add("dn");
     label.textContent = total;

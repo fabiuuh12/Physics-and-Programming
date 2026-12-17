@@ -7,11 +7,16 @@ probe. It opens one TCP connection to each port in a fixed list of common
 services and refuses to run unless the caller confirms authorisation to test
 the host.
 
+The host lookup, technology fingerprint and Wayback history are passive too:
+public DNS and IP registries, one ordinary page request, and the Internet
+Archive's public index.
+
 Every result carries ``findings``: dictionaries with ``severity`` (critical,
 high, medium, low or info), ``title`` and ``detail``.
 """
 from __future__ import annotations
 
+import html as htmllib
 import ipaddress
 import json
 import re
@@ -196,8 +201,8 @@ def _open(url: str, timeout: float = 12):
     except HTTPError as error:
         response = error
     with response:
-        response.read(300_000)
-        return {"url": response.geturl(), "status": response.getcode(), "headers": response.headers,
+        body = response.read(300_000)
+        return {"url": response.geturl(), "status": response.getcode(), "headers": response.headers, "body": body,
                 "chain": redirects.chain, "ms": round((time.perf_counter() - started) * 1000)}
 
 
@@ -323,7 +328,7 @@ def tls_certificate(target, port: int = 443) -> dict:
 
 # ---------------------------------------------------------------- DNS and email security
 DOH_URL = "https://cloudflare-dns.com/dns-query?"
-RECORD_TYPES = {"A": 1, "AAAA": 28, "CNAME": 5, "MX": 15, "NS": 2, "TXT": 16, "CAA": 257, "SOA": 6}
+RECORD_TYPES = {"A": 1, "AAAA": 28, "CNAME": 5, "MX": 15, "NS": 2, "TXT": 16, "CAA": 257, "SOA": 6, "PTR": 12}
 
 
 def _txt(data: str) -> str:
@@ -728,6 +733,288 @@ def pwned_range(prefix) -> dict:
     return {"prefix": prefix, "suffixes": parse_range(text)}
 
 
+# ---------------------------------------------------------------- host lookup (dig, host and whois style)
+LOOKUP_TYPES = ("A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA")
+
+
+def _doh(name: str, rtype: str) -> dict:
+    try:
+        return fetch_json(DOH_URL + urlencode({"name": name, "type": rtype}), timeout=10,
+                          headers={"Accept": "application/dns-json"})
+    except (URLError, OSError, ValueError):
+        return {"Status": -1}
+
+
+def ip_info(ip: str) -> dict | None:
+    """Network owner and approximate location of a public IP address (ipwho.is)."""
+    try:
+        data = fetch_json(f"https://ipwho.is/{quote(ip)}", timeout=8)
+    except (URLError, OSError, ValueError):
+        return None
+    if not data.get("success"):
+        return None
+    connection = data.get("connection") or {}
+    return {"country": data.get("country"), "country_code": data.get("country_code"), "region": data.get("region"),
+            "city": data.get("city"), "asn": connection.get("asn"), "org": connection.get("org"),
+            "isp": connection.get("isp"), "domain": connection.get("domain")}
+
+
+def host_lookup(target) -> dict:
+    """DNS records for a domain, or reverse DNS and network owner for an IP address."""
+    host = parse_target(target, allow_ip=True)
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None:
+        answer = _doh(address.reverse_pointer, "PTR")
+        if answer.get("Status") == -1:
+            raise LookupError("DNS-over-HTTPS lookups failed. Check the network connection.")
+        ptr = [item["data"].rstrip(".") for item in answer.get("Answer", []) if item.get("type") == 12]
+        return {"query": host, "kind": "ip", "version": address.version, "ptr": ptr,
+                "scope": "public" if address.is_global else "private or reserved",
+                "network": ip_info(host) if address.is_global else None}
+    if not DOMAIN.fullmatch(host):
+        raise ValueError("Enter a domain name such as example.com, or an IP address.")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = list(pool.map(lambda rtype: _doh(host, rtype), LOOKUP_TYPES))
+    if all(a.get("Status") == -1 for a in answers):
+        raise LookupError("DNS-over-HTTPS lookups failed. Check the network connection.")
+    if answers[0].get("Status") == 3:
+        raise LookupError(f"{host} does not exist (NXDOMAIN).")
+    names = {v: k for k, v in RECORD_TYPES.items()}
+    records: dict[str, list] = {}
+    for rtype, answer in zip(LOOKUP_TYPES, answers):
+        for item in answer.get("Answer", []):
+            kind = names.get(item.get("type"))
+            if kind not in (rtype, "CNAME"):
+                continue
+            entry = {"name": str(item.get("name", "")).rstrip("."),
+                     "value": _txt(item["data"]) if kind == "TXT" else item["data"], "ttl": item.get("TTL")}
+            if entry not in records.setdefault(kind, []):
+                records[kind].append(entry)
+    first = (records.get("A") or records.get("AAAA") or [{}])[0].get("value")
+    network = None
+    if first:
+        try:
+            network = ip_info(first) if ipaddress.ip_address(first).is_global else None
+        except ValueError:
+            network = None
+    return {"query": host, "kind": "domain", "records": records, "address": first, "network": network,
+            "dnssec": bool(answers[0].get("AD")), "resolver": "Cloudflare DNS over HTTPS"}
+
+
+# ---------------------------------------------------------------- technology fingerprint (WhatWeb style)
+# (name, category, [(where, pattern)]): where is "header:<name>", "cookie", "generator" or "html".
+# The first regex group, when present, is the version.
+TECH = [
+    ("nginx", "Web server", [("header:server", r"\bnginx(?:/([\d.]+))?")]),
+    ("Apache HTTP Server", "Web server", [("header:server", r"\bapache(?:/([\d.]+))?")]),
+    ("Microsoft IIS", "Web server", [("header:server", r"microsoft-iis(?:/([\d.]+))?")]),
+    ("LiteSpeed", "Web server", [("header:server", r"litespeed")]),
+    ("Caddy", "Web server", [("header:server", r"\bcaddy")]),
+    ("OpenResty", "Web server", [("header:server", r"openresty(?:/([\d.]+))?")]),
+    ("Envoy", "Web server", [("header:server", r"\benvoy"), ("header:x-envoy-upstream-service-time", r".")]),
+    ("Gunicorn", "Web server", [("header:server", r"gunicorn(?:/([\d.]+))?")]),
+    ("Cloudflare", "CDN / WAF", [("header:server", r"cloudflare"), ("header:cf-ray", r".")]),
+    ("Akamai", "CDN / WAF", [("header:server", r"akamai"), ("header:x-akamai-transformed", r".")]),
+    ("Fastly", "CDN / WAF", [("header:x-fastly-request-id", r"."), ("header:x-served-by", r"\bcache-")]),
+    ("Amazon CloudFront", "CDN / WAF", [("header:x-amz-cf-id", r"."), ("header:via", r"cloudfront")]),
+    ("Sucuri", "CDN / WAF", [("header:x-sucuri-id", r".")]),
+    ("Imperva", "CDN / WAF", [("header:x-iinfo", r"."), ("cookie", r"^incap_ses")]),
+    ("Varnish", "Cache", [("header:x-varnish", r"."), ("header:via", r"varnish")]),
+    ("Vercel", "Hosting", [("header:x-vercel-id", r"."), ("header:server", r"^vercel")]),
+    ("Netlify", "Hosting", [("header:x-nf-request-id", r"."), ("header:server", r"^netlify")]),
+    ("GitHub Pages", "Hosting", [("header:server", r"^github\.com")]),
+    ("PHP", "Language", [("header:x-powered-by", r"\bphp(?:/([\d.]+))?"), ("cookie", r"^phpsessid$")]),
+    ("Java servlet", "Language", [("cookie", r"^jsessionid$")]),
+    ("ASP.NET", "Framework", [("header:x-aspnet-version", r"([\d.]+)"), ("header:x-powered-by", r"asp\.net"),
+                              ("cookie", r"^asp\.net_sessionid$")]),
+    ("Express", "Framework", [("header:x-powered-by", r"^express")]),
+    ("Next.js", "Framework", [("header:x-powered-by", r"next\.js"), ("html", r"/_next/static/")]),
+    ("Nuxt", "Framework", [("html", r"/_nuxt/|window\.__NUXT__")]),
+    ("Django", "Framework", [("html", r"csrfmiddlewaretoken")]),
+    ("Ruby on Rails", "Framework", [("html", r"<meta name=\"csrf-param\" content=\"authenticity_token\"")]),
+    ("Laravel", "Framework", [("cookie", r"^laravel_session$")]),
+    ("WordPress", "CMS", [("generator", r"wordpress ?([\d.]+)?"), ("html", r"/wp-(?:content|includes)/")]),
+    ("Drupal", "CMS", [("generator", r"drupal ?(\d+)?"), ("header:x-generator", r"drupal ?(\d+)?"),
+                       ("html", r"drupal-settings-json|/sites/default/files/")]),
+    ("Joomla", "CMS", [("generator", r"joomla")]),
+    ("Ghost", "CMS", [("generator", r"ghost ?([\d.]+)?")]),
+    ("Shopify", "E-commerce", [("header:x-shopid", r"."), ("html", r"cdn\.shopify\.com")]),
+    ("Squarespace", "Site builder", [("html", r"static1\.squarespace\.com")]),
+    ("Wix", "Site builder", [("header:x-wix-request-id", r"."), ("html", r"static\.wixstatic\.com")]),
+    ("Webflow", "Site builder", [("html", r"data-wf-site=")]),
+    ("Hugo", "Static site", [("generator", r"hugo ?([\d.]+)?")]),
+    ("Jekyll", "Static site", [("generator", r"jekyll ?v?([\d.]+)?")]),
+    ("React", "JavaScript", [("html", r"data-reactroot|react-dom(?:\.production)?(?:\.min)?\.js")]),
+    ("Vue.js", "JavaScript", [("html", r"\bdata-v-[0-9a-f]{6,}|\bvue(?:\.global)?(?:\.min)?\.js")]),
+    ("Angular", "JavaScript", [("html", r"ng-version=\"([\d.]+)\"")]),
+    ("Svelte", "JavaScript", [("html", r"class=\"[^\"]*\bsvelte-[a-z0-9]+")]),
+    ("jQuery", "JavaScript", [("html", r"jquery[.-]?(\d+\.\d+(?:\.\d+)?)?(?:\.slim)?(?:\.min)?\.js")]),
+    ("Bootstrap", "UI", [("html", r"bootstrap(?:[.-](\d+\.\d+(?:\.\d+)?))?(?:\.bundle)?(?:\.min)?\.(?:css|js)")]),
+    ("Font Awesome", "UI", [("html", r"font-?awesome")]),
+    ("Google Fonts", "UI", [("html", r"fonts\.googleapis\.com")]),
+    ("Google Analytics", "Analytics", [("html", r"googletagmanager\.com/gtag/js|google-analytics\.com/(?:analytics|ga)\.js")]),
+    ("Google Tag Manager", "Analytics", [("html", r"googletagmanager\.com/gtm\.js")]),
+    ("Plausible", "Analytics", [("html", r"plausible\.io/js")]),
+    ("Matomo", "Analytics", [("html", r"\b(?:matomo|piwik)\.js")]),
+    ("Hotjar", "Analytics", [("html", r"static\.hotjar\.com")]),
+    ("Segment", "Analytics", [("html", r"cdn\.segment\.com")]),
+    ("Meta Pixel", "Advertising", [("html", r"connect\.facebook\.net/[^\"']*/fbevents\.js")]),
+    ("HubSpot", "Marketing", [("html", r"js\.hs-scripts\.com|js\.hsforms\.net")]),
+    ("Google reCAPTCHA", "Security", [("html", r"google\.com/recaptcha|recaptcha/api\.js")]),
+    ("hCaptcha", "Security", [("html", r"hcaptcha\.com/1/api\.js")]),
+    ("Cloudflare Turnstile", "Security", [("html", r"challenges\.cloudflare\.com/turnstile")]),
+]
+_TECH = [(name, category, [(where, re.compile(pattern, re.I)) for where, pattern in rules]) for name, category, rules in TECH]
+GENERATOR = re.compile(r"<meta\b(?=[^>]*\bname=[\"']generator[\"'])[^>]*\bcontent=[\"']([^\"']+)", re.I)
+
+
+def _version_tuple(text: str) -> tuple:
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
+
+
+def detect_technologies(headers: dict, cookies: list[str], html: str) -> dict:
+    """Match response headers, cookie names and page source against TECH. Headers are keyed in lower case."""
+    generators = GENERATOR.findall(html)
+    found = []
+    for name, category, rules in _TECH:
+        for where, pattern in rules:
+            if where.startswith("header:"):
+                field = where[7:]
+                candidates = [(headers.get(field, ""), f"{field} header")] if field in headers else []
+            elif where == "cookie":
+                candidates = [(c, f"cookie {c}") for c in cookies]
+            elif where == "generator":
+                candidates = [(g, f"generator meta “{g}”") for g in generators]
+            else:
+                candidates = [(html, "page source")]
+            match, evidence = next(((m, e) for text, e in candidates if (m := pattern.search(text))), (None, None))
+            if match:
+                version = next((g for g in match.groups() if g), None)
+                found.append({"name": name, "category": category, "version": version, "evidence": evidence})
+                break
+    findings = []
+    disclosed = [f"{k}: {headers[k]}" for k in ("server", "x-powered-by", "x-aspnet-version", "x-generator")
+                 if k in headers and re.search(r"\d+\.\d+", headers[k])]
+    if disclosed:
+        findings.append(finding("low", "Software versions disclosed in headers",
+                                "; ".join(disclosed) + ". Version strings help attackers match known vulnerabilities."))
+    for tech in found:
+        if tech["name"] == "jQuery" and tech["version"] and _version_tuple(tech["version"]) < (3, 5):
+            findings.append(finding("medium", f"Outdated jQuery {tech['version']}",
+                                    "jQuery before 3.5.0 has known cross-site scripting issues (CVE-2020-11022, CVE-2020-11023)."))
+        if tech["category"] == "CMS" and tech["version"] and tech["evidence"].startswith("generator"):
+            findings.append(finding("low", f"{tech['name']} version published in the page",
+                                    "The generator meta tag reveals the exact version; it can usually be turned off."))
+    if not found:
+        findings.append(finding("info", "No known technologies recognised",
+                                "The site may hide its stack, or render everything with JavaScript."))
+    return {"technologies": found, "findings": findings}
+
+
+def fingerprint(target) -> dict:
+    host = parse_target(target, allow_ip=True)
+    try:
+        page = _open(f"https://{host}/")
+    except (URLError, OSError) as error:
+        try:
+            page = _open(f"http://{host}/")
+        except (URLError, OSError) as second:
+            raise LookupError(f"{host} did not answer over HTTPS ({getattr(error, 'reason', error)}) "
+                              f"or HTTP ({getattr(second, 'reason', second)}).") from second
+    headers = {k.lower(): v for k, v in page["headers"].items()}
+    cookies = [c.split("=", 1)[0].strip().lower() for c in page["headers"].get_all("set-cookie") or []]
+    html = page["body"].decode("utf-8", "replace")
+    title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+    result = detect_technologies(headers, cookies, html)
+    result.update(host=host, url=page["url"], status=page["status"], ms=page["ms"], bytes=len(page["body"]),
+                  title=htmllib.unescape(re.sub(r"\s+", " ", title.group(1))).strip()[:200] if title else None,
+                  headers=[{"name": k, "value": v[:300]} for k, v in list(page["headers"].items())[:50]])
+    return result
+
+
+# ---------------------------------------------------------------- Wayback Machine history (OSINT)
+CDX_URL = "https://web.archive.org/cdx/search/cdx?"
+FILE_KINDS = {"document": ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "txt"),
+              "data": ("json", "xml", "csv", "rss", "atom", "yaml", "yml"), "script": ("js", "css", "map"),
+              "archive": ("zip", "gz", "tgz", "tar", "rar", "7z"),
+              "image": ("png", "jpg", "jpeg", "gif", "svg", "webp", "ico"), "media": ("mp3", "mp4", "webm", "mov", "wav")}
+
+
+def _file_kind(url: str, mimetype: str) -> str:
+    extension = urlsplit(url).path.rsplit("/", 1)[-1].rpartition(".")[2].lower()
+    for kind, extensions in FILE_KINDS.items():
+        if extension in extensions:
+            return kind
+    if mimetype.startswith("text/html") or extension in ("", "html", "htm", "php", "asp", "aspx", "jsp"):
+        return "page"
+    return "other"
+
+
+def _stamp(ts: str) -> str:
+    return f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}" if len(ts) >= 8 else ts
+
+
+def summarize_wayback(host: str, timeline: list, urls: list | None) -> dict:
+    """Summarise CDX rows: timeline rows are [timestamp, status]; URL rows [timestamp, original, mimetype, status]."""
+    stamps = sorted(row[0] for row in timeline if row and str(row[0]).isdigit())
+    years: dict[str, int] = {}
+    for ts in stamps:
+        years[ts[:4]] = years.get(ts[:4], 0) + 1
+    result = {"host": host, "captures": len(stamps), "years": [{"year": y, "days": n} for y, n in sorted(years.items())],
+              "first": _stamp(stamps[0]) if stamps else None, "last": _stamp(stamps[-1]) if stamps else None,
+              "first_link": f"https://web.archive.org/web/{stamps[0]}/{host}/" if stamps else None,
+              "last_link": f"https://web.archive.org/web/{stamps[-1]}/{host}/" if stamps else None,
+              "urls": None, "kinds": {}, "hosts": []}
+    if urls is not None:
+        entries, kinds, hosts = [], {}, {}
+        for row in urls:
+            if len(row) < 4 or not str(row[0]).isdigit():
+                continue
+            ts, original, mimetype, status = row[:4]
+            kind = _file_kind(original, mimetype)
+            kinds[kind] = kinds.get(kind, 0) + 1
+            name = (urlsplit(original if "://" in original else "http://" + original).hostname or "").lower()
+            if name:
+                hosts[name] = hosts.get(name, 0) + 1
+            entries.append({"url": original, "first": _stamp(ts), "kind": kind, "status": status, "mimetype": mimetype,
+                            "link": f"https://web.archive.org/web/{ts}/{original}"})
+        result.update(urls=entries, kinds=dict(sorted(kinds.items(), key=lambda kv: -kv[1])),
+                      hosts=[{"host": h, "urls": n} for h, n in sorted(hosts.items(), key=lambda kv: -kv[1])[:40]])
+    return result
+
+
+def wayback(target) -> dict:
+    host = parse_target(target)
+
+    def cdx(params):
+        error = None
+        for attempt in range(2):  # the archive's response time varies widely, so retry once
+            try:
+                rows = fetch_json(CDX_URL + urlencode({"output": "json", **params}), timeout=40, limit=30_000_000)
+                return rows[1:] if rows else []  # the first row names the fields
+            except (URLError, OSError, ValueError) as failure:
+                error = failure
+                time.sleep(1.5)
+        return error
+
+    # One query at a time: the archive throttles parallel requests from the same client.
+    timeline = cdx({"url": host + "/", "fl": "timestamp,statuscode", "collapse": "timestamp:8", "limit": "20000"})
+    urls = cdx({"url": host, "matchType": "domain", "fl": "timestamp,original,mimetype,statuscode", "collapse": "urlkey",
+                "limit": "2000"})
+    if isinstance(timeline, Exception) and isinstance(urls, Exception):
+        raise LookupError(f"The Wayback Machine is unavailable ({getattr(timeline, 'reason', timeline)}). Try again shortly.")
+    result = summarize_wayback(host, [] if isinstance(timeline, Exception) else timeline,
+                               None if isinstance(urls, Exception) else urls)
+    if isinstance(urls, Exception):
+        result["partial"] = "The archived URL list timed out; large domains can take several tries."
+    elif isinstance(timeline, Exception):
+        result["partial"] = "The capture timeline timed out; try again for the yearly chart."
+    return result
+
+
 # ---------------------------------------------------------------- dispatch
 TOOLS = {
     "headers": lambda d: audit_headers(d["target"]),
@@ -739,6 +1026,9 @@ TOOLS = {
     "cve": lambda d: safe_cves(d["query"]),
     "kev": lambda d: exploited(str(d.get("query", ""))),
     "pwned": lambda d: pwned_range(d["prefix"]),
+    "lookup": lambda d: host_lookup(d["target"]),
+    "fingerprint": lambda d: fingerprint(d["target"]),
+    "wayback": lambda d: wayback(d["target"]),
 }
 
 

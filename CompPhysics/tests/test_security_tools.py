@@ -160,3 +160,50 @@ def test_port_check_reports_an_open_local_port(monkeypatch):
     finally:
         listener.close()
     assert result["open"] == 1 and result["ports"][0]["state"] == "open"
+
+
+def test_technology_signatures_find_versions_and_risks():
+    html = ('<html><head><meta name="generator" content="WordPress 6.4.2"><title>x</title>'
+            '<script src="/wp-includes/js/jquery/jquery-1.12.4.min.js"></script>'
+            '<script async src="https://www.googletagmanager.com/gtag/js?id=G-1"></script></head></html>')
+    result = security.detect_technologies({"server": "nginx/1.18.0", "x-powered-by": "PHP/7.4.3", "cf-ray": "abc"},
+                                          ["phpsessid"], html)
+    found = {t["name"]: t["version"] for t in result["technologies"]}
+    assert found["nginx"] == "1.18.0" and found["PHP"] == "7.4.3" and found["WordPress"] == "6.4.2"
+    assert found["jQuery"] == "1.12.4" and "Google Analytics" in found and "Cloudflare" in found
+    assert {"Software versions disclosed in headers", "Outdated jQuery 1.12.4",
+            "WordPress version published in the page"} <= set(titles(result))
+
+
+def test_an_unrecognised_site_gets_an_info_finding():
+    result = security.detect_technologies({"server": "custom"}, [], "<html><body>hello</body></html>")
+    assert result["technologies"] == [] and titles(result) == ["No known technologies recognised"]
+
+
+def test_wayback_rows_are_grouped_by_year_kind_and_host():
+    timeline = [["20190101000000", "200"], ["20190502000000", "200"], ["20240101000000", "301"]]
+    urls = [["20190101000000", "https://example.com/", "text/html", "200"],
+            ["20200101000000", "http://old.example.com/report.pdf", "application/pdf", "200"],
+            ["20210101000000", "https://example.com/app.js", "application/javascript", "200"]]
+    result = security.summarize_wayback("example.com", timeline, urls)
+    assert result["captures"] == 3 and result["first"] == "2019-01-01" and result["last"] == "2024-01-01"
+    assert result["years"] == [{"year": "2019", "days": 2}, {"year": "2024", "days": 1}]
+    assert result["kinds"] == {"page": 1, "document": 1, "script": 1}
+    assert {h["host"] for h in result["hosts"]} == {"example.com", "old.example.com"}
+    assert result["urls"][1]["link"] == "https://web.archive.org/web/20200101000000/http://old.example.com/report.pdf"
+    assert security.summarize_wayback("example.com", [], None)["urls"] is None
+
+
+def test_host_lookup_reads_records_and_reverse_dns(monkeypatch):
+    answers = {("example.com", "A"): [{"name": "example.com.", "type": 1, "TTL": 60, "data": "93.184.216.34"}],
+               ("example.com", "MX"): [{"name": "example.com.", "type": 15, "TTL": 300, "data": "10 mail.example.com."}],
+               ("34.216.184.93.in-addr.arpa", "PTR"): [{"name": "34.216.184.93.in-addr.arpa.", "type": 12, "data": "edge.example.net."}]}
+    monkeypatch.setattr(security, "_doh", lambda name, rtype: {"Status": 0, "Answer": answers.get((name, rtype), [])})
+    monkeypatch.setattr(security, "ip_info", lambda ip: {"asn": 15133, "org": "Edgecast"})
+    domain = security.run({"tool": "lookup", "target": "https://example.com/path"})
+    assert domain["address"] == "93.184.216.34" and domain["network"]["asn"] == 15133
+    assert domain["records"]["MX"][0] == {"name": "example.com", "value": "10 mail.example.com.", "ttl": 300}
+    ip = security.run({"tool": "lookup", "target": "93.184.216.34"})
+    assert ip["kind"] == "ip" and ip["ptr"] == ["edge.example.net"] and ip["scope"] == "public"
+    private = security.host_lookup("192.168.1.1")
+    assert private["scope"] == "private or reserved" and private["network"] is None
